@@ -33,6 +33,11 @@ export interface Profile {
   bank_account_name?: string;
   media_kit_url?: string;
   payout_threshold?: number;
+  contact_email?: string;
+  contact_phone?: string;
+  contact_role?: string;
+  business_address?: string;
+  abn?: string;
 }
 
 interface AuthContextType {
@@ -79,7 +84,12 @@ const DEFAULT_MOCK_PROFILES: Profile[] = [
     channels: 'Retail & Fashion',
     target_countries: 'AU,NZ',
     year_founded: 2021,
-    auto_approve: true
+    auto_approve: true,
+    contact_email: 'partnerships@danielproctor.com.au',
+    contact_phone: '+61 412 345 678',
+    contact_role: 'Brand Director',
+    business_address: '123 Hastings St, Noosa Heads QLD 4567',
+    abn: '51 824 753 556'
   },
   {
     id: 'mock-publisher-id',
@@ -314,25 +324,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfile({
         id: uid,
         email: currentUser?.email || 'user@rewardmate.com.au',
-        full_name: meta.full_name || currentUser?.email?.split('@')[0] || 'User',
-        user_type: meta.user_type || 'publisher',
+        full_name: profileData?.full_name || meta.full_name || currentUser?.email?.split('@')[0] || 'User',
+        user_type: profileData?.user_type || meta.user_type || 'publisher',
         approval_status: 'approved',
         wallet_balance: 0.00,
         onboarding_completed: true,
         ...profileData,
         avatar_url: profileData?.avatar_url || gmailAvatar || '',
-        business_name: meta.business_name || (profileData && profileData.business_name) || '',
-        website: meta.website || (profileData && profileData.website) || '',
-        channels: meta.channels || (profileData && profileData.channels) || '',
-        traffic: meta.traffic || (profileData && profileData.traffic) || '',
-        payout_method: meta.payout_method || (profileData && profileData.payout_method) || null,
-        paypal_email: meta.paypal_email || (profileData && profileData.paypal_email) || '',
-        bank_name: meta.bank_name || (profileData && profileData.bank_name) || '',
-        bank_bsb: meta.bank_bsb || (profileData && profileData.bank_bsb) || '',
-        bank_account_number: meta.bank_account_number || (profileData && profileData.bank_account_number) || '',
-        bank_account_name: meta.bank_account_name || (profileData && profileData.bank_account_name) || '',
-        media_kit_url: meta.media_kit_url || (profileData && profileData.media_kit_url) || '',
-        payout_threshold: meta.payout_threshold !== undefined ? Number(meta.payout_threshold) : (profileData && profileData.payout_threshold !== undefined ? Number(profileData.payout_threshold) : 50.00),
+        business_name: profileData?.business_name || meta.business_name || '',
+        website: profileData?.website || meta.website || '',
+        channels: profileData?.channels || meta.channels || '',
+        traffic: profileData?.traffic || meta.traffic || '',
+        payout_method: profileData?.payout_method || meta.payout_method || null,
+        paypal_email: profileData?.paypal_email || meta.paypal_email || '',
+        bank_name: profileData?.bank_name || meta.bank_name || '',
+        bank_bsb: profileData?.bank_bsb || meta.bank_bsb || '',
+        bank_account_number: profileData?.bank_account_number || meta.bank_account_number || '',
+        bank_account_name: profileData?.bank_account_name || meta.bank_account_name || '',
+        media_kit_url: profileData?.media_kit_url || meta.media_kit_url || '',
+        payout_threshold: profileData && profileData.payout_threshold !== undefined ? Number(profileData.payout_threshold) : (meta.payout_threshold !== undefined ? Number(meta.payout_threshold) : 50.00),
+        contact_email: profileData?.contact_email || meta.contact_email || '',
+        contact_phone: profileData?.contact_phone || meta.contact_phone || '',
+        contact_role: profileData?.contact_role || meta.contact_role || '',
+        business_address: profileData?.business_address || meta.business_address || '',
+        abn: profileData?.abn || meta.abn || '',
         ...userOverride,
       });
     } catch (err: any) {
@@ -548,11 +563,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (updates.auto_approve !== undefined) newMeta.auto_approve = updates.auto_approve;
         if (updates.media_kit_url !== undefined) newMeta.media_kit_url = updates.media_kit_url;
         if (updates.payout_threshold !== undefined) newMeta.payout_threshold = updates.payout_threshold;
+        if (updates.contact_email !== undefined) newMeta.contact_email = updates.contact_email;
+        if (updates.contact_phone !== undefined) newMeta.contact_phone = updates.contact_phone;
+        if (updates.contact_role !== undefined) newMeta.contact_role = updates.contact_role;
+        if (updates.business_address !== undefined) newMeta.business_address = updates.business_address;
+        if (updates.abn !== undefined) newMeta.abn = updates.abn;
 
-        const { error: authError } = await supabase.auth.updateUser({
-          data: newMeta
-        });
-        if (authError) throw authError;
+        // Only update auth user metadata when editing own account (not while admin is impersonating another user)
+        if (!originalAdminProfile) {
+          const { error: authError } = await supabase.auth.updateUser({
+            data: newMeta
+          });
+          if (authError) throw authError;
+        }
 
         // 2. Filter update fields to only those columns that exist in the profiles database table
         const dbUpdates: any = {};
@@ -577,13 +600,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (updates.auto_approve !== undefined) dbUpdates.auto_approve = updates.auto_approve;
         if (updates.media_kit_url !== undefined) dbUpdates.media_kit_url = updates.media_kit_url;
         if (updates.payout_threshold !== undefined) dbUpdates.payout_threshold = updates.payout_threshold;
+        if (updates.contact_email !== undefined) dbUpdates.contact_email = updates.contact_email;
+        if (updates.contact_phone !== undefined) dbUpdates.contact_phone = updates.contact_phone;
+        if (updates.contact_role !== undefined) dbUpdates.contact_role = updates.contact_role;
+        if (updates.business_address !== undefined) dbUpdates.business_address = updates.business_address;
+        if (updates.abn !== undefined) dbUpdates.abn = updates.abn;
 
         if (Object.keys(dbUpdates).length > 0) {
           const { error: dbError } = await supabase
             .from('profiles')
             .update(dbUpdates)
             .eq('id', profile.id);
-          if (dbError) throw dbError;
+          if (dbError) {
+            const msg = String(dbError.message || '').toLowerCase();
+            const isMissingCol = dbError.code === 'PGRST204' || dbError.code === '42703' || msg.includes('column') || msg.includes('schema cache');
+            if (isMissingCol) {
+              // Retry saving core columns without newly added contact columns
+              const { contact_email, contact_phone, contact_role, business_address, abn, ...coreUpdates } = dbUpdates;
+              if (Object.keys(coreUpdates).length > 0) {
+                await supabase.from('profiles').update(coreUpdates).eq('id', profile.id);
+              }
+              const storedOverrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
+              storedOverrides[profile.id] = { ...(storedOverrides[profile.id] || {}), ...updates };
+              localStorage.setItem('rewardmate_supabase_profiles_override', JSON.stringify(storedOverrides));
+              setProfile({ ...profile, ...updates });
+              toast.success('Profile settings saved! (Run add_brand_contact_details.sql in Supabase to persist new contact columns across devices)');
+              return;
+            }
+            throw dbError;
+          } else {
+            // Clear stale local override for this user once DB save succeeds
+            const storedOverrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
+            if (storedOverrides[profile.id]) {
+              delete storedOverrides[profile.id];
+              localStorage.setItem('rewardmate_supabase_profiles_override', JSON.stringify(storedOverrides));
+            }
+          }
         }
 
         setProfile({ ...profile, ...updates });

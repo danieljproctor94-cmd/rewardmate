@@ -13,6 +13,7 @@ import {
   FolderKanban, Users, Compass, Globe, BarChart3, Image as ImageIcon, Sliders,
   ChevronRight, ChevronLeft, Bell, Mail, HelpCircle, ArrowRight, Menu, X, Sparkles, Plus, Receipt
 } from 'lucide-react';
+import { RewardMateLogo } from '../components/RewardMateLogo';
 
 export const formatUserId = (id: string | undefined): string => {
   if (!id) return '';
@@ -685,7 +686,7 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
 
             {/* Logo */}
             <div className="px-6 pb-5 flex items-center border-b border-white/5">
-              <img src="/rewardmate-logo-cropped.png" className="h-6 w-auto object-contain brightness-0 invert" alt="Reward Mate Logo" />
+              <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
 
             {/* Profile Card */}
@@ -782,11 +783,7 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
               </div>
             ) : (
               <div className="flex items-center justify-between w-full">
-                <img 
-                  src="/rewardmate-logo-cropped.png" 
-                  className="h-6 w-auto object-contain" 
-                  alt="Reward Mate Logo" 
-                />
+                <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
                 <button 
                   onClick={() => setIsSidebarCollapsed(true)}
                   className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5 shrink-0"

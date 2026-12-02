@@ -42,7 +42,12 @@ CREATE TABLE public.profiles (
     facebook_url TEXT,
     instagram_url TEXT,
     auto_approve BOOLEAN DEFAULT false,
-    payout_threshold NUMERIC(10,2) DEFAULT 50.00 CHECK (payout_threshold >= 50.00)
+    payout_threshold NUMERIC(10,2) DEFAULT 50.00 CHECK (payout_threshold >= 50.00),
+    contact_email TEXT,
+    contact_phone TEXT,
+    contact_role TEXT,
+    business_address TEXT,
+    abn TEXT
 );
 
 -- Enable RLS on Profiles
@@ -249,7 +254,7 @@ CREATE POLICY "Allow users to read their own transactions" ON public.transaction
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger AS $$
 BEGIN
-  INSERT INTO public.profiles (id, email, full_name, avatar_url, user_type, approval_status, wallet_balance, business_name, website, channels, traffic, onboarding_completed)
+  INSERT INTO public.profiles (id, email, full_name, avatar_url, user_type, approval_status, wallet_balance, business_name, website, channels, traffic, onboarding_completed, contact_email, contact_phone, contact_role, business_address, abn)
   VALUES (
     new.id,
     new.email,
@@ -265,7 +270,12 @@ BEGIN
     COALESCE(new.raw_user_meta_data->>'website', ''),
     COALESCE(new.raw_user_meta_data->>'channels', ''),
     COALESCE(new.raw_user_meta_data->>'traffic', ''),
-    COALESCE((new.raw_user_meta_data->>'onboarding_completed')::boolean, false)
+    COALESCE((new.raw_user_meta_data->>'onboarding_completed')::boolean, false),
+    COALESCE(new.raw_user_meta_data->>'contact_email', new.email),
+    COALESCE(new.raw_user_meta_data->>'contact_phone', ''),
+    COALESCE(new.raw_user_meta_data->>'contact_role', ''),
+    COALESCE(new.raw_user_meta_data->>'business_address', ''),
+    COALESCE(new.raw_user_meta_data->>'abn', '')
   );
   RETURN NEW;
 END;

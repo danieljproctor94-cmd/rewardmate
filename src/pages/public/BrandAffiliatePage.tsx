@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSEO } from '../../hooks/useSEO';
 import { getAppUrl, slugify } from '../../lib/domain';
+import { RewardMateLogo } from '../../components/RewardMateLogo';
 import { 
   getAdvertisers, 
   getCampaigns, 
@@ -195,11 +196,7 @@ export default function BrandAffiliatePage() {
       <header className="w-full bg-[#070913] py-5 border-b border-white/5 relative z-50 shrink-0">
         <div className="max-w-7xl mx-auto px-6 sm:px-8 flex items-center justify-between relative">
           <a href="/" className="flex items-center cursor-pointer">
-            <img 
-              src="/rewardmate-logo-cropped.png" 
-              className="h-6 sm:h-8 w-auto object-contain brightness-0 invert" 
-              alt="Reward Mate Logo" 
-            />
+            <RewardMateLogo variant="light" imgClassName="h-6 sm:h-8 w-auto object-contain" tmClassName="text-[8px] sm:text-[9px]" />
           </a>
           <div className="flex items-center space-x-4">
             <a 
@@ -678,7 +675,7 @@ export default function BrandAffiliatePage() {
       <footer className="bg-[#05070f] text-slate-500 py-16 border-t border-white/5 text-xs text-left">
         <div className="max-w-6xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
           <div className="space-y-4">
-            <img src="/rewardmate-logo-cropped.png" className="h-6 w-auto object-contain brightness-0 invert" alt="Logo" />
+            <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" alt="Logo" />
             <p className="text-[11px] leading-relaxed text-slate-500">
               Reward Mate is Australia's independent CPA & Performance Affiliate network.
             </p>

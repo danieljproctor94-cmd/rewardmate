@@ -4,6 +4,7 @@ import { Mail, Phone, MapPin, Clock, Send, ChevronDown, Search, Zap, Mic, BookOp
 import { toast } from 'sonner';
 import { useSEO } from '../../hooks/useSEO';
 import { saveContactInquiry } from '../../lib/mockDatabase';
+import { RewardMateLogo } from '../../components/RewardMateLogo';
 
 export default function Contact() {
   useSEO({
@@ -64,11 +65,7 @@ export default function Contact() {
       <header className="w-full bg-[#070913] py-5 border-b border-white/5 relative z-50">
         <div className="max-w-7xl mx-auto px-6 sm:px-8 flex items-center justify-between relative">
           <a href="/" className="flex items-center cursor-pointer">
-            <img 
-              src="/rewardmate-logo-cropped.png" 
-              className="h-6 sm:h-8 w-auto object-contain brightness-0 invert" 
-              alt="Reward Mate Logo" 
-            />
+            <RewardMateLogo variant="light" imgClassName="h-6 sm:h-8 w-auto object-contain" tmClassName="text-[8px] sm:text-[9px]" />
           </a>
           <nav className="hidden md:flex items-center space-x-3 text-sm font-bold text-white/90">
             <a href="/#features" className="transition-all hover:bg-white/10 hover:text-white py-1.5 px-3.5 rounded-full">Features</a>
@@ -423,7 +420,7 @@ export default function Contact() {
           
           <div className="lg:col-span-4 space-y-4">
             <div className="flex items-center cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              <img src="/rewardmate-logo-cropped.png" className="h-6 w-auto object-contain brightness-0 invert" alt="Reward Mate Logo" />
+              <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm">
               Australia's independent affiliate marketing platform. Connecting brands and partners across the Asia-Pacific region since 2026.

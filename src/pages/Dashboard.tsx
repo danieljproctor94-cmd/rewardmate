@@ -20,9 +20,10 @@ import {
   LogOut, DollarSign, MousePointer, Plus, 
   TrendingUp, Check, X, AlertCircle, FolderKanban, Users, Mail, Bell,
   ChevronLeft, ChevronRight, Menu, Sliders, Building, LayoutDashboard,
-  Image as ImageIcon, Receipt, Download
+  Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil
 } from 'lucide-react';
 import { useSEO } from '../hooks/useSEO';
+import { RewardMateLogo } from '../components/RewardMateLogo';
 
 export const formatUserId = (id: string | undefined): string => {
   if (!id) return '';
@@ -67,11 +68,22 @@ export const printInvoice = (inv: any, brand: any) => {
             padding-bottom: 30px;
             margin-bottom: 40px;
           }
+          .logo-container {
+            display: inline-flex;
+            align-items: flex-start;
+          }
           .logo-container img {
             height: 32px;
             width: auto;
             object-fit: contain;
             filter: brightness(0);
+          }
+          .logo-tm {
+            font-size: 9px;
+            font-weight: 800;
+            color: #000;
+            margin-left: 2px;
+            line-height: 1;
           }
           .corporate-details {
             text-align: left;
@@ -221,6 +233,7 @@ export const printInvoice = (inv: any, brand: any) => {
           <div>
             <div class="logo-container">
               <img src="/rewardmate-logo-cropped.png" alt="Reward Mate Logo" />
+              <span class="logo-tm">TM</span>
             </div>
             <div class="corporate-details">
               <strong>REWARD MATE PTY LTD</strong><br />
@@ -255,7 +268,10 @@ export const printInvoice = (inv: any, brand: any) => {
             <div class="details-content">
               <div class="name">${brand.business_name || brand.full_name || 'Brand Partner'}</div>
               <div>Advertiser ID: ${brand.id}</div>
-              <div>Email Address: ${brand.email || ''}</div>
+              <div>Email Address: ${brand.contact_email || brand.email || ''}</div>
+              ${brand.contact_phone ? `<div>Phone: ${brand.contact_phone}</div>` : ''}
+              ${brand.abn ? `<div>ABN / ACN: ${brand.abn}</div>` : ''}
+              ${brand.business_address ? `<div>Address: ${brand.business_address}</div>` : ''}
             </div>
           </div>
           <div class="details-block" style="text-align: right;">
@@ -802,7 +818,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
 
             {/* Logo */}
             <div className="px-6 pb-5 flex items-center border-b border-white/5">
-              <img src="/rewardmate-logo-cropped.png" className="h-6 w-auto object-contain brightness-0 invert" alt="Reward Mate Logo" />
+              <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
 
             {/* Profile Card */}
@@ -907,11 +923,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
               </div>
             ) : (
               <div className="flex items-center justify-between w-full">
-                <img 
-                  src="/rewardmate-logo-cropped.png" 
-                  className="h-6 w-auto object-contain" 
-                  alt="Reward Mate Logo" 
-                />
+                <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
                 <button 
                   onClick={() => setIsSidebarCollapsed(true)}
                   className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5 shrink-0"
@@ -2127,10 +2139,11 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
               <div className="bg-white border border-slate-150 p-8 rounded-2xl space-y-6 shadow-sm">
                 <div>
                   <h3 className="text-base font-black text-slate-900 tracking-tight">Brand Settings</h3>
-                  <p className="text-xs text-slate-500 font-bold">Edit your business profile information.</p>
+                  <p className="text-xs text-slate-500 font-bold">Edit your business profile and contact details.</p>
                 </div>
 
                 <form
+                  key={`${profile.id}-${profile.contact_email || ''}-${profile.contact_phone || ''}-${profile.contact_role || ''}-${profile.business_address || ''}-${profile.abn || ''}-${profile.business_name || ''}`}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const form = e.currentTarget;
@@ -2138,6 +2151,11 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                     const website = (form.elements.namedItem('website') as HTMLInputElement).value;
                     const channels = (form.elements.namedItem('channels') as HTMLInputElement).value;
                     const full_name = (form.elements.namedItem('full_name') as HTMLInputElement).value;
+                    const contact_role = (form.elements.namedItem('contact_role') as HTMLInputElement).value;
+                    const contact_email = (form.elements.namedItem('contact_email') as HTMLInputElement).value;
+                    const contact_phone = (form.elements.namedItem('contact_phone') as HTMLInputElement).value;
+                    const business_address = (form.elements.namedItem('business_address') as HTMLInputElement).value;
+                    const abn = (form.elements.namedItem('abn') as HTMLInputElement).value;
                     const year_founded = parseInt((form.elements.namedItem('year_founded') as HTMLInputElement).value);
                     const about_us = (form.elements.namedItem('about_us') as HTMLTextAreaElement).value;
                     const program_terms = (form.elements.namedItem('program_terms') as HTMLTextAreaElement).value;
@@ -2153,6 +2171,11 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                         website,
                         channels,
                         full_name,
+                        contact_role,
+                        contact_email,
+                        contact_phone,
+                        business_address,
+                        abn,
                         avatar_url: brandLogoUrl,
                         year_founded: isNaN(year_founded) ? undefined : year_founded,
                         about_us,
@@ -2162,10 +2185,6 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                         instagram_url,
                         auto_approve
                       });
-                      toast.success('Brand settings updated successfully!');
-                      setTimeout(() => {
-                        window.location.reload();
-                      }, 800);
                     } catch (err: any) {
                       toast.error(err.message || 'Failed to update brand details.');
                     } finally {
@@ -2225,16 +2244,83 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black uppercase text-slate-455">Contact Person Name</label>
-                    <input 
-                      type="text" 
-                      name="full_name"
-                      defaultValue={profile.full_name || ''}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
-                      required
-                    />
+                  {/* Contact Details Subsection */}
+                  <div className="space-y-3 p-4 rounded-2xl bg-slate-50/70 border border-slate-150">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-[#0052FF]">Brand Contact Details</span>
+                      <span className="text-[10px] font-semibold text-slate-400">Visible to RewardMate Admin</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-455">Contact Person Name</label>
+                        <input 
+                          type="text" 
+                          name="full_name"
+                          defaultValue={profile.full_name || ''}
+                          className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-455">Role / Job Title</label>
+                        <input 
+                          type="text" 
+                          name="contact_role"
+                          defaultValue={profile.contact_role || ''}
+                          placeholder="e.g. Affiliate Manager"
+                          className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-455">Contact Email</label>
+                        <input 
+                          type="email" 
+                          name="contact_email"
+                          defaultValue={profile.contact_email || profile.email || ''}
+                          placeholder="partnerships@yourbrand.com.au"
+                          className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-455">Contact Phone</label>
+                        <input 
+                          type="tel" 
+                          name="contact_phone"
+                          defaultValue={profile.contact_phone || ''}
+                          placeholder="+61 400 000 000"
+                          className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div className="sm:col-span-2 space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-455">Business Address</label>
+                        <input 
+                          type="text" 
+                          name="business_address"
+                          defaultValue={profile.business_address || ''}
+                          placeholder="123 Collins St, Melbourne VIC 3000"
+                          className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-black uppercase text-slate-455">ABN / ACN</label>
+                        <input 
+                          type="text" 
+                          name="abn"
+                          defaultValue={profile.abn || ''}
+                          placeholder="51 824 753 556"
+                          className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                        />
+                      </div>
+                    </div>
                   </div>
+
                   <div className="space-y-1">
                     <label className="text-[10px] font-black uppercase text-slate-455">Brand / Business Name</label>
                     <input 
@@ -3033,6 +3119,112 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [newUserWebsite, setNewUserWebsite] = useState('');
   const [newUserChannels, setNewUserChannels] = useState('');
   const [newUserTraffic, setNewUserTraffic] = useState('');
+  const [newUserContactEmail, setNewUserContactEmail] = useState('');
+  const [newUserContactPhone, setNewUserContactPhone] = useState('');
+  const [newUserContactRole, setNewUserContactRole] = useState('');
+  const [newUserBusinessAddress, setNewUserBusinessAddress] = useState('');
+  const [newUserAbn, setNewUserAbn] = useState('');
+
+  // Edit Brand Contact & Profile Details Modal State
+  const [editingBrand, setEditingBrand] = useState<any | null>(null);
+  const [editBrandBusinessName, setEditBrandBusinessName] = useState('');
+  const [editBrandFullName, setEditBrandFullName] = useState('');
+  const [editBrandContactRole, setEditBrandContactRole] = useState('');
+  const [editBrandContactEmail, setEditBrandContactEmail] = useState('');
+  const [editBrandContactPhone, setEditBrandContactPhone] = useState('');
+  const [editBrandBusinessAddress, setEditBrandBusinessAddress] = useState('');
+  const [editBrandAbn, setEditBrandAbn] = useState('');
+  const [editBrandWebsite, setEditBrandWebsite] = useState('');
+  const [editBrandChannels, setEditBrandChannels] = useState('');
+  const [editBrandTraffic, setEditBrandTraffic] = useState('');
+  const [editBrandSaving, setEditBrandSaving] = useState(false);
+
+  const handleOpenEditBrand = (brandProfile: any) => {
+    setEditingBrand(brandProfile);
+    setEditBrandBusinessName(brandProfile.business_name || '');
+    setEditBrandFullName(brandProfile.full_name || '');
+    setEditBrandContactRole(brandProfile.contact_role || '');
+    setEditBrandContactEmail(brandProfile.contact_email || brandProfile.email || '');
+    setEditBrandContactPhone(brandProfile.contact_phone || '');
+    setEditBrandBusinessAddress(brandProfile.business_address || '');
+    setEditBrandAbn(brandProfile.abn || '');
+    setEditBrandWebsite(brandProfile.website || '');
+    setEditBrandChannels(brandProfile.channels || '');
+    setEditBrandTraffic(brandProfile.traffic || '');
+  };
+
+  const handleSaveBrandDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBrand) return;
+    setEditBrandSaving(true);
+
+    const updates = {
+      business_name: editBrandBusinessName.trim(),
+      full_name: editBrandFullName.trim(),
+      contact_role: editBrandContactRole.trim(),
+      contact_email: editBrandContactEmail.trim(),
+      contact_phone: editBrandContactPhone.trim(),
+      business_address: editBrandBusinessAddress.trim(),
+      abn: editBrandAbn.trim(),
+      website: editBrandWebsite.trim(),
+      channels: editBrandChannels.trim(),
+      traffic: editBrandTraffic.trim()
+    };
+
+    try {
+      if (!isSupabaseConfigured) {
+        const stored = JSON.parse(localStorage.getItem('rewardmate_mock_profiles') || '[]');
+        const updated = stored.map((p: any) => p.id === editingBrand.id ? { ...p, ...updates } : p);
+        localStorage.setItem('rewardmate_mock_profiles', JSON.stringify(updated));
+        toast.success('Brand contact details updated successfully!');
+        setEditingBrand(null);
+        loadData();
+      } else {
+        const { data, error } = await supabase
+          .from('profiles')
+          .update(updates)
+          .eq('id', editingBrand.id)
+          .select();
+
+        if (error) {
+          const msg = String(error.message || '').toLowerCase();
+          const isMissingCol = error.code === 'PGRST204' || error.code === '42703' || msg.includes('column') || msg.includes('schema cache');
+          if (isMissingCol) {
+            const { contact_email, contact_phone, contact_role, business_address, abn, ...coreUpdates } = updates;
+            await supabase.from('profiles').update(coreUpdates).eq('id', editingBrand.id);
+            const overrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
+            overrides[editingBrand.id] = { ...(overrides[editingBrand.id] || {}), ...updates };
+            localStorage.setItem('rewardmate_supabase_profiles_override', JSON.stringify(overrides));
+            toast.success('Brand contact details saved! (Run add_brand_contact_details.sql in Supabase to store new contact columns across devices)');
+            setEditingBrand(null);
+            loadData();
+            return;
+          }
+          throw error;
+        }
+
+        if (!data || data.length === 0) {
+          toast.warning('Database policy blocked update. Please run database_scripts/add_brand_contact_details.sql in Supabase SQL Editor.');
+          return;
+        }
+
+        // Clear any stale local override for this brand
+        const overrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
+        if (overrides[editingBrand.id]) {
+          delete overrides[editingBrand.id];
+          localStorage.setItem('rewardmate_supabase_profiles_override', JSON.stringify(overrides));
+        }
+
+        toast.success('Brand contact details saved to database!');
+        setEditingBrand(null);
+        loadData();
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update brand contact details.');
+    } finally {
+      setEditBrandSaving(false);
+    }
+  };
 
   const handleCreateUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3063,6 +3255,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           website: newUserType !== 'admin' ? newUserWebsite : undefined,
           channels: newUserType === 'publisher' ? newUserChannels : undefined,
           traffic: newUserType === 'publisher' ? newUserTraffic : undefined,
+          contact_email: newUserType === 'advertiser' ? (newUserContactEmail || newUserEmail) : undefined,
+          contact_phone: newUserType === 'advertiser' ? newUserContactPhone : undefined,
+          contact_role: newUserType === 'advertiser' ? newUserContactRole : undefined,
+          business_address: newUserType === 'advertiser' ? newUserBusinessAddress : undefined,
+          abn: newUserType === 'advertiser' ? newUserAbn : undefined,
           onboarding_completed: newUserType === 'publisher' ? !!(newUserBusiness || newUserWebsite) : true
         };
 
@@ -3072,24 +3269,45 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         // Supabase Live Mode Creation
         const tempId = 'db-user-' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
         
+        const baseInsert: any = {
+          id: tempId,
+          email: newUserEmail,
+          full_name: newUserFullName,
+          user_type: newUserType,
+          approval_status: newUserType === 'publisher' ? newUserApproval : 'approved',
+          wallet_balance: Number(newUserBalance) || 0,
+          created_at: new Date().toISOString(),
+          business_name: newUserType !== 'admin' ? newUserBusiness : null,
+          website: newUserType !== 'admin' ? newUserWebsite : null,
+          channels: newUserType === 'publisher' ? newUserChannels : null,
+          traffic: newUserType === 'publisher' ? newUserTraffic : null,
+          onboarding_completed: newUserType === 'publisher' ? !!(newUserBusiness || newUserWebsite) : true
+        };
+        const contactInsert = newUserType === 'advertiser' ? {
+          contact_email: newUserContactEmail || newUserEmail,
+          contact_phone: newUserContactPhone || null,
+          contact_role: newUserContactRole || null,
+          business_address: newUserBusinessAddress || null,
+          abn: newUserAbn || null
+        } : {};
+
         const { error } = await supabase
           .from('profiles')
-          .insert({
-            id: tempId,
-            email: newUserEmail,
-            full_name: newUserFullName,
-            user_type: newUserType,
-            approval_status: newUserType === 'publisher' ? newUserApproval : 'approved',
-            wallet_balance: Number(newUserBalance) || 0,
-            created_at: new Date().toISOString(),
-            business_name: newUserType !== 'admin' ? newUserBusiness : null,
-            website: newUserType !== 'admin' ? newUserWebsite : null,
-            channels: newUserType === 'publisher' ? newUserChannels : null,
-            traffic: newUserType === 'publisher' ? newUserTraffic : null,
-            onboarding_completed: newUserType === 'publisher' ? !!(newUserBusiness || newUserWebsite) : true
-          } as any);
+          .insert({ ...baseInsert, ...contactInsert } as any);
 
-        if (error) throw error;
+        if (error) {
+          const msg = String(error.message || '').toLowerCase();
+          const isMissingCol = error.code === 'PGRST204' || error.code === '42703' || msg.includes('column') || msg.includes('schema cache');
+          if (isMissingCol && newUserType === 'advertiser') {
+            const { error: retryErr } = await supabase.from('profiles').insert(baseInsert as any);
+            if (retryErr) throw retryErr;
+            const overrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
+            overrides[tempId] = contactInsert;
+            localStorage.setItem('rewardmate_supabase_profiles_override', JSON.stringify(overrides));
+          } else {
+            throw error;
+          }
+        }
         toast.success(`User account ${newUserEmail} created in database!`);
       }
 
@@ -3103,6 +3321,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       setNewUserWebsite('');
       setNewUserChannels('');
       setNewUserTraffic('');
+      setNewUserContactEmail('');
+      setNewUserContactPhone('');
+      setNewUserContactRole('');
+      setNewUserBusinessAddress('');
+      setNewUserAbn('');
       setShowAddUserModal(false);
       loadData();
     } catch (err: any) {
@@ -3183,7 +3406,9 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       } else {
         const { data: usersData, error: usersErr } = await supabase.from('profiles').select('*');
         if (!usersErr && usersData) {
-          setProfiles(usersData);
+          const localOverrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
+          const mergedProfiles = usersData.map((u: any) => localOverrides[u.id] ? { ...u, ...localOverrides[u.id] } : u);
+          setProfiles(mergedProfiles);
         }
       }
 
@@ -3358,7 +3583,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
 
             {/* Logo */}
             <div className="px-6 pb-5 flex items-center border-b border-white/5">
-              <img src="/rewardmate-logo-cropped.png" className="h-6 w-auto object-contain brightness-0 invert" alt="Reward Mate Logo" />
+              <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
 
             {/* Profile Card */}
@@ -3466,11 +3691,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               </div>
             ) : (
               <div className="flex items-center justify-between w-full">
-                <img 
-                  src="/rewardmate-logo-cropped.png" 
-                  className="h-6 w-auto object-contain" 
-                  alt="Reward Mate Logo" 
-                />
+                <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
                 <button 
                   onClick={() => setIsSidebarCollapsed(true)}
                   className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5 shrink-0"
@@ -4234,6 +4455,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                       setNewUserBalance('0.00');
                       setNewUserBusiness('');
                       setNewUserWebsite('');
+                      setNewUserContactEmail('');
+                      setNewUserContactPhone('');
+                      setNewUserContactRole('');
+                      setNewUserBusinessAddress('');
+                      setNewUserAbn('');
                       setShowAddUserModal(true);
                     }}
                     className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm self-start sm:self-center"
@@ -4309,6 +4535,19 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                             {formatUserId(p.id)}
                                           </span>
                                         </div>
+                                        {(p.contact_phone || p.contact_role) && (
+                                          <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                                            {p.contact_phone && (
+                                              <span className="inline-flex items-center gap-1">
+                                                <Phone className="h-2.5 w-2.5 text-slate-400" />
+                                                {p.contact_phone}
+                                              </span>
+                                            )}
+                                            {p.contact_role && (
+                                              <span className="text-slate-400 truncate">• {p.contact_role}</span>
+                                            )}
+                                          </div>
+                                        )}
                                       </div>
                                     </div>
                                   </td>
@@ -4340,6 +4579,12 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                         </button>
                                       )}
                                       <button
+                                        onClick={() => handleOpenEditBrand(p)}
+                                        className="bg-blue-50 border border-blue-200 hover:bg-blue-100 text-[#0052FF] font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[10px] inline-flex items-center gap-1"
+                                      >
+                                        <Pencil className="h-3 w-3" /> Edit
+                                      </button>
+                                      <button
                                         onClick={() => impersonateUser?.(p)}
                                         className="bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-650 font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[10px]"
                                       >
@@ -4360,12 +4605,57 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                     <td colSpan={6} className="px-6 py-4 border-t border-slate-100/50">
                                       <div className="bg-white rounded-2xl border border-slate-150 p-5 space-y-6 shadow-sm animate-in slide-in-from-top-2 duration-200 text-left">
                                         
-                                        {/* Brand Profile Details */}
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        {/* Brand Profile & Contact Details */}
+                                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                                          {/* Contact Details Card */}
+                                          <div className="lg:col-span-1">
+                                            <div className="flex items-center justify-between mb-2">
+                                              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Brand Contact Details</h4>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleOpenEditBrand(p)}
+                                                className="text-[10px] font-extrabold text-[#0052FF] hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                                              >
+                                                <Pencil className="h-3 w-3" /> Edit Info
+                                              </button>
+                                            </div>
+                                            <div className="space-y-2 bg-slate-50/40 border border-slate-150 p-4 rounded-xl font-semibold text-slate-655 text-xs">
+                                              <div><span className="text-slate-400 font-bold">Contact Name:</span> {p.full_name || 'Not provided'}</div>
+                                              <div><span className="text-slate-400 font-bold">Role / Title:</span> {p.contact_role || 'Not provided'}</div>
+                                              <div className="flex items-start gap-1.5">
+                                                <span className="text-slate-400 font-bold shrink-0">Contact Email:</span>
+                                                {(p.contact_email || p.email) ? (
+                                                  <a href={`mailto:${p.contact_email || p.email}`} className="text-[#0052FF] hover:underline break-all">{p.contact_email || p.email}</a>
+                                                ) : 'Not provided'}
+                                              </div>
+                                              <div className="flex items-center gap-1.5">
+                                                <span className="text-slate-400 font-bold">Phone:</span>
+                                                {p.contact_phone ? (
+                                                  <a href={`tel:${p.contact_phone}`} className="text-slate-800 hover:text-[#0052FF] hover:underline inline-flex items-center gap-1">
+                                                    <Phone className="h-3 w-3 text-slate-400" /> {p.contact_phone}
+                                                  </a>
+                                                ) : 'Not provided'}
+                                              </div>
+                                              <div className="flex items-start gap-1.5">
+                                                <span className="text-slate-400 font-bold shrink-0">Address:</span>
+                                                <span className="inline-flex items-start gap-1">
+                                                  {p.business_address ? (
+                                                    <>
+                                                      <MapPin className="h-3 w-3 text-slate-400 mt-0.5 shrink-0" />
+                                                      <span>{p.business_address}</span>
+                                                    </>
+                                                  ) : 'Not provided'}
+                                                </span>
+                                              </div>
+                                              <div><span className="text-slate-400 font-bold">ABN / ACN:</span> {p.abn || 'Not provided'}</div>
+                                            </div>
+                                          </div>
+
+                                          {/* Account Details Card */}
                                           <div>
                                             <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Account Details</h4>
                                             <div className="space-y-2 bg-slate-50/40 border border-slate-150 p-4 rounded-xl font-semibold text-slate-655 text-xs">
-                                              <div><span className="text-slate-400 font-bold">Contact Name:</span> {p.full_name || 'Not provided'}</div>
+                                              <div><span className="text-slate-400 font-bold">Login Email:</span> {p.email || 'Not provided'}</div>
                                               <div><span className="text-slate-400 font-bold">Registered:</span> {new Date(p.created_at).toLocaleDateString('en-AU')}</div>
                                               <div><span className="text-slate-400 font-bold">Role ID:</span> <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-[10px]">{p.id}</span></div>
                                               <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-4">
@@ -4403,10 +4693,13 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                               </div>
                                             </div>
                                           </div>
+
+                                          {/* Brand Onboarding Details Card */}
                                           <div>
                                             <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-2">Brand Onboarding Details</h4>
                                             <div className="space-y-2 bg-slate-50/40 border border-slate-150 p-4 rounded-xl font-semibold text-slate-655 text-xs">
-                                              <div><span className="text-slate-400 font-bold">Company Website:</span> {p.website ? <a href={p.website} target="_blank" rel="noreferrer" className="text-[#0052FF] underline ml-1">{p.website}</a> : 'Not provided'}</div>
+                                              <div><span className="text-slate-400 font-bold">Brand Name:</span> {p.business_name || 'Not provided'}</div>
+                                              <div><span className="text-slate-400 font-bold">Company Website:</span> {p.website ? <a href={p.website} target="_blank" rel="noreferrer" className="text-[#0052FF] underline ml-1 break-all">{p.website}</a> : 'Not provided'}</div>
                                               <div><span className="text-slate-400 font-bold">Industry Category:</span> {p.channels || 'Not provided'}</div>
                                               <div><span className="text-slate-400 font-bold">Monthly Ad Budget:</span> {p.traffic || 'Not provided'}</div>
                                             </div>
@@ -4734,6 +5027,19 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                             {formatUserId(p.id)}
                                           </span>
                                         </div>
+                                        {(p.contact_phone || p.contact_role) && (
+                                          <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                                            {p.contact_phone && (
+                                              <span className="inline-flex items-center gap-1">
+                                                <Phone className="h-2.5 w-2.5 text-slate-400" />
+                                                {p.contact_phone}
+                                              </span>
+                                            )}
+                                            {p.contact_role && (
+                                              <span className="text-slate-400 truncate">• {p.contact_role}</span>
+                                            )}
+                                          </div>
+                                        )}
                                       </div>
                                     </div>
                                   </td>
@@ -4964,6 +5270,65 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                           </div>
                         </div>
 
+                        {newUserType === 'advertiser' && (
+                          <div className="space-y-3 pt-2 border-t border-slate-200/60">
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-extrabold text-slate-400">Contact Phone</label>
+                                <input
+                                  type="tel"
+                                  placeholder="e.g. +61 400 000 000"
+                                  value={newUserContactPhone}
+                                  onChange={(e) => setNewUserContactPhone(e.target.value)}
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#0052FF]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-extrabold text-slate-400">Contact Role / Title</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Marketing Director"
+                                  value={newUserContactRole}
+                                  onChange={(e) => setNewUserContactRole(e.target.value)}
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#0052FF]"
+                                />
+                              </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-extrabold text-slate-400">Direct Contact Email (Optional)</label>
+                                <input
+                                  type="email"
+                                  placeholder="Defaults to account email"
+                                  value={newUserContactEmail}
+                                  onChange={(e) => setNewUserContactEmail(e.target.value)}
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#0052FF]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-extrabold text-slate-400">ABN / ACN</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. 51 824 753 556"
+                                  value={newUserAbn}
+                                  onChange={(e) => setNewUserAbn(e.target.value)}
+                                  className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#0052FF]"
+                                />
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[9px] font-extrabold text-slate-400">Business Address</label>
+                              <input
+                                type="text"
+                                placeholder="e.g. 123 Collins St, Melbourne VIC 3000"
+                                value={newUserBusinessAddress}
+                                onChange={(e) => setNewUserBusinessAddress(e.target.value)}
+                                className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#0052FF]"
+                              />
+                            </div>
+                          </div>
+                        )}
+
                         {newUserType === 'publisher' && (
                           <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1">
@@ -5009,6 +5374,175 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                         className="h-10 px-5 bg-[#0052FF] hover:bg-blue-650 text-white font-bold rounded-xl transition-colors cursor-pointer shadow-md shadow-blue-500/10"
                       >
                         Create Account
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* EDIT BRAND CONTACT & PROFILE DETAILS MODAL */}
+            {editingBrand && (
+              <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200 text-left font-sans">
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 shrink-0">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">
+                        Edit Brand & Contact Details
+                      </h3>
+                      <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                        {editingBrand.business_name || editingBrand.full_name || editingBrand.email}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingBrand(null)}
+                      className="text-slate-400 hover:text-slate-600 font-bold p-1 cursor-pointer transition-colors"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSaveBrandDetails} className="p-6 space-y-5 overflow-y-auto text-xs font-semibold text-slate-655">
+                    {/* Contact Details Section */}
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-black uppercase tracking-wider text-[#0052FF]">Contact Details</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Contact Person Name</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Jane Smith"
+                            value={editBrandFullName}
+                            onChange={(e) => setEditBrandFullName(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Role / Job Title</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Affiliate Manager"
+                            value={editBrandContactRole}
+                            onChange={(e) => setEditBrandContactRole(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Contact Email</label>
+                          <input
+                            type="email"
+                            placeholder="e.g. partnerships@brand.com.au"
+                            value={editBrandContactEmail}
+                            onChange={(e) => setEditBrandContactEmail(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Contact Phone</label>
+                          <input
+                            type="tel"
+                            placeholder="e.g. +61 400 000 000"
+                            value={editBrandContactPhone}
+                            onChange={(e) => setEditBrandContactPhone(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        <div className="sm:col-span-2 space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Business Address</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 123 Collins St, Melbourne VIC 3000"
+                            value={editBrandBusinessAddress}
+                            onChange={(e) => setEditBrandBusinessAddress(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">ABN / ACN</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 51 824 753 556"
+                            value={editBrandAbn}
+                            onChange={(e) => setEditBrandAbn(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Brand Profile Section */}
+                    <div className="space-y-3 pt-4 border-t border-slate-100">
+                      <h4 className="text-[10px] font-black uppercase tracking-wider text-slate-400">Business Profile</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Brand / Business Name</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Acme Retail"
+                            value={editBrandBusinessName}
+                            onChange={(e) => setEditBrandBusinessName(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Company Website</label>
+                          <input
+                            type="url"
+                            placeholder="https://www.brand.com.au"
+                            value={editBrandWebsite}
+                            onChange={(e) => setEditBrandWebsite(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Industry Category</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Retail, Finance, Technology"
+                            value={editBrandChannels}
+                            onChange={(e) => setEditBrandChannels(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-extrabold uppercase text-slate-400">Monthly Ad Budget</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. $5,000 - $15,000"
+                            value={editBrandTraffic}
+                            onChange={(e) => setEditBrandTraffic(e.target.value)}
+                            className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setEditingBrand(null)}
+                        className="h-10 px-4 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={editBrandSaving}
+                        className="h-10 px-5 bg-[#0052FF] hover:bg-blue-650 text-white font-bold rounded-xl transition-colors cursor-pointer shadow-md shadow-blue-500/10 disabled:opacity-50"
+                      >
+                        {editBrandSaving ? 'Saving...' : 'Save Changes'}
                       </button>
                     </div>
                   </form>

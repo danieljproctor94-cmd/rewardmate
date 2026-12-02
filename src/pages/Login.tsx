@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { getLandingUrl } from '../lib/domain';
 import { useSEO } from '../hooks/useSEO';
 import { supabase } from '../supabaseClient';
+import { RewardMateLogo } from '../components/RewardMateLogo';
 
 export default function Login() {
   const { signIn, signUp, isMock } = useAuth();
@@ -114,7 +115,7 @@ export default function Login() {
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
         <a href={getLandingUrl('/')} className="flex items-center space-x-3 cursor-pointer relative z-10">
-          <img src="/rewardmate-logo-cropped.png" className="h-7 sm:h-8 w-auto object-contain brightness-0 invert" alt="Reward Mate Logo" />
+          <RewardMateLogo variant="light" imgClassName="h-7 sm:h-8 w-auto object-contain" tmClassName="text-[9px] sm:text-[10px]" />
         </a>
 
         <div className="relative z-10 space-y-6 max-w-lg">
@@ -151,7 +152,7 @@ export default function Login() {
           
           <div className="text-center lg:text-left">
             <a href={getLandingUrl('/')} className="flex items-center justify-center lg:justify-start space-x-3 mb-6 lg:hidden cursor-pointer">
-              <img src="/rewardmate-logo-cropped.png" className="h-6 sm:h-7 w-auto object-contain brightness-0" alt="Reward Mate Logo" />
+              <RewardMateLogo variant="dark" imgClassName="h-6 sm:h-7 w-auto object-contain" tmClassName="text-[8px] sm:text-[9px]" />
             </a>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">

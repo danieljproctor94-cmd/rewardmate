@@ -3,6 +3,7 @@ import { getAppUrl, slugify } from '../../lib/domain';
 import { Check, ArrowRight, Star, Shield, TrendingUp, HelpCircle, Briefcase, User, Presentation, X, ChevronDown, Search, Zap, Mic, BookOpen, Menu } from 'lucide-react';
 import { useSEO } from '../../hooks/useSEO';
 import { getAdvertisers } from '../../lib/mockDatabase';
+import { RewardMateLogo } from '../../components/RewardMateLogo';
 
 export default function Landing() {
   const [activeTab, setActiveTab] = useState<'publishers' | 'advertisers'>('publishers');
@@ -140,11 +141,7 @@ export default function Landing() {
       <header className="absolute top-10 sm:top-12 left-0 w-full z-50 bg-transparent">
         <div className="max-w-7xl mx-auto px-6 sm:px-8 h-16 sm:h-20 flex items-center justify-between relative">
           <div className="flex items-center cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-            <img 
-              src="/rewardmate-logo-cropped.png" 
-              className="h-6 sm:h-8 w-auto object-contain transition-all brightness-0 invert" 
-              alt="Reward Mate Logo" 
-            />
+            <RewardMateLogo variant="light" imgClassName="h-6 sm:h-8 w-auto object-contain transition-all" tmClassName="text-[8px] sm:text-[9px]" />
           </div>
           <nav className="hidden md:flex items-center space-x-3 text-sm font-bold transition-all text-white/90">
             <a href="#features" className="transition-all hover:bg-white/10 hover:text-white py-1.5 px-3.5 rounded-full">Features</a>
@@ -749,7 +746,7 @@ export default function Landing() {
           {/* Logo & Description */}
           <div className="lg:col-span-4 space-y-4">
             <div className="flex items-center cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              <img src="/rewardmate-logo-cropped.png" className="h-6 w-auto object-contain brightness-0 invert" alt="Reward Mate Logo" />
+              <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm">
               Australia's independent affiliate marketing platform. Connecting brands and partners across the Asia-Pacific region since 2026.
