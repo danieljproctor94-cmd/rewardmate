@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
 import { getAppUrl, slugify } from '../../lib/domain';
 import {
   Check,
@@ -13,7 +12,6 @@ import {
   X,
   ChevronDown,
   ChevronRight,
-  Search,
   Zap,
 } from 'lucide-react';
 import { useSEO } from '../../hooks/useSEO';
@@ -22,16 +20,11 @@ import { PublicHeader } from '../../components/PublicHeader';
 import { PublicFooter } from '../../components/PublicFooter';
 
 export default function Landing() {
-  const location = useLocation();
   const [activeTab, setActiveTab] = useState<'publishers' | 'advertisers'>('publishers');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [notification, setNotification] = useState<{ text: string; subText: string; type: string } | null>(null);
   const [showNotification, setShowNotification] = useState(false);
   const [brands, setBrands] = useState<any[]>([]);
-  const [searchQuery, setSearchQuery] = useState(() => {
-    const params = new URLSearchParams(location.search);
-    return params.get('q') || '';
-  });
 
   useEffect(() => {
     const fetchBrands = async () => {
@@ -141,23 +134,6 @@ export default function Landing() {
     };
   }, []);
 
-  const handleHeroSearchSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const target = document.getElementById('brands');
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
-  const filteredBrands = searchQuery.trim()
-    ? brands.filter((b) => {
-        const name = (b.business_name || b.full_name || '').toLowerCase();
-        const channels = (b.channels || '').toLowerCase();
-        const q = searchQuery.trim().toLowerCase();
-        return name.includes(q) || channels.includes(q);
-      })
-    : brands;
-
   const fallbackBrands = [
     { name: 'AMEX Australia', payout: '$150 CPA', category: 'Finance' },
     { name: 'Origin Energy', payout: '$75 CPA', category: 'Utilities' },
@@ -186,132 +162,105 @@ export default function Landing() {
     },
   ];
 
-  const popularChips =
-    brands.length > 0
-      ? brands.slice(0, 5).map((b) => b.business_name || b.full_name || 'Partner Brand')
-      : ['Finance', 'Retail', 'Utilities', 'Travel', 'Software'];
-
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#181818] font-sans selection:bg-[#0052FF]/15 overflow-x-hidden flex flex-col">
-      {/* Sticky SWD-Style Two-Row Header (RewardMate #0052FF) */}
-      <PublicHeader
-        activePath="home"
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onSearchSubmit={() => handleHeroSearchSubmit()}
-      />
+      {/* Original Top Announcement Banner + Transparent Overlay Header */}
+      <PublicHeader activePath="home" variant="overlay" showAnnouncement />
 
       <main className="flex-1">
-        {/* 1. HERO SPLIT CARD (SWD signature elevated white split card) */}
-        <section className="pt-8 sm:pt-9">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-[9px] bg-white rm-hero-shadow overflow-hidden grid grid-cols-1 lg:grid-cols-12">
-              {/* Left Full-Bleed Visual */}
-              <div className="lg:col-span-5 relative min-h-[260px] sm:min-h-[320px] lg:min-h-[395px] bg-gradient-to-br from-[#0052FF]/15 via-[#38BDF8]/20 to-[#0052FF]/5 overflow-hidden">
-                <img
-                  src="/hero_partner_portrait.png"
-                  alt="Reward Mate Australian Partner"
-                  className="w-full h-full object-cover object-top"
-                />
-                {/* Subtle floating pill stat on photo */}
-                <div className="absolute bottom-4 left-4 bg-white/95 backdrop-blur-xs rounded-[8px] px-3.5 py-2 rm-card-shadow flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
-                  <span className="text-xs font-semibold text-[#020202]">
-                    10,000+ Active AU Publishers
-                  </span>
+        {/* 1. ORIGINAL HERO SECTION (Restored layout with Poppins typography & RewardMate colors) */}
+        <section className="relative pt-36 pb-20 sm:pt-40 sm:pb-24 md:pt-48 md:pb-32 overflow-hidden bg-[#070913] text-white">
+          {/* Radial Glow Overlays (RewardMate brand digital blue) */}
+          <div className="absolute top-0 left-0 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-20 blur-[90px] pointer-events-none" />
+          <div className="absolute top-[20%] right-0 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,#002699_0%,transparent_70%)] opacity-25 blur-[95px] pointer-events-none" />
+
+          {/* Soft Background Grid Overlay */}
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
+
+          <div className="max-w-6xl mx-auto px-6 sm:px-8 text-center relative z-10 space-y-10 sm:space-y-12">
+            {/* Heading and Description */}
+            <div className="space-y-4 sm:space-y-6">
+              <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.12] sm:leading-[1.08] max-w-4xl mx-auto text-white">
+                Australian Owned.
+                <br />
+                <span className="bg-gradient-to-r from-[#38bdf8] via-[#0052FF] to-[#3b82f6] bg-clip-text text-transparent">
+                  Performance Marketing.
+                </span>
+              </h1>
+
+              <p className="text-base sm:text-lg md:text-xl max-w-2xl mx-auto leading-relaxed text-slate-400">
+                Connecting premium Australian advertisers with elite publishers. Drive risk-free
+                sales, leads, and conversions with the country&apos;s independent network.
+              </p>
+            </div>
+
+            {/* Three Integrated Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 sm:pt-6 text-left max-w-5xl mx-auto">
+              {/* Advertisers */}
+              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white/[0.03] backdrop-blur-xl border border-white/10 text-white hover:bg-white/[0.06] hover:border-white/20 hover:scale-[1.02]">
+                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/25">
+                  <Briefcase className="h-5 w-5 text-[#38bdf8]" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="font-extrabold text-lg leading-snug text-white">Advertisers</h3>
+                  <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                    Turn brand partnerships into automated sales, tracked leads, and scaled profit.
+                  </p>
+                  <a
+                    href={getAppUrl('/register/advertiser')}
+                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#38bdf8] hover:text-white"
+                  >
+                    Grow brand &rarr;
+                  </a>
                 </div>
               </div>
 
-              {/* Right Copy & Search Box */}
-              <div className="lg:col-span-7 p-6 sm:p-10 lg:px-12 lg:py-12 flex flex-col justify-center">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-[#0052FF]/20 bg-[#0052FF]/[0.06] px-3 py-1 text-xs font-semibold text-[#0052FF] w-fit mb-4">
-                  <Zap className="h-3.5 w-3.5 fill-current" />
-                  <span>Australia &amp; APAC Affiliate Network</span>
+              {/* Affiliate Partners */}
+              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white/[0.03] backdrop-blur-xl border border-white/10 text-white hover:bg-white/[0.06] hover:border-white/20 hover:scale-[1.02]">
+                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/25">
+                  <User className="h-5 w-5 text-[#38bdf8]" />
                 </div>
-
-                <h1 className="text-[30px] sm:text-[42px] leading-[1.2] sm:leading-[50px] font-extrabold tracking-tight text-[#020202]">
-                  Australian Owned.
-                  <br />
-                  Performance{' '}
-                  <span className="bg-gradient-to-r from-[#0052FF] via-[#2563EB] to-[#38BDF8] bg-clip-text text-transparent">
-                    Marketing.
-                  </span>
-                </h1>
-
-                <p className="mt-3 text-[15px] leading-[24px] tracking-[0.2px] text-[#181818] max-w-xl">
-                  Connecting premium Australian advertisers with elite publishers. Drive risk-free
-                  sales, leads, and conversions with Australia&apos;s independent CPA network.
-                </p>
-
-                {/* SWD-Style Pill Search + Primary Pill CTA */}
-                <form
-                  onSubmit={handleHeroSearchSubmit}
-                  className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
-                >
-                  <div className="relative flex-1">
-                    <Search className="h-4 w-4 text-[#3F3F3F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search brands or categories (e.g. Retail, Finance)..."
-                      className="h-12 w-full rounded-full border border-[#A2A2A2]/35 bg-[#FAFAFA] pl-11 pr-9 text-sm text-[#181818] placeholder:text-[#3F3F3F]/75 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
-                    />
-                    {searchQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchQuery('')}
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#3F3F3F] hover:text-[#020202] cursor-pointer"
-                        aria-label="Clear search"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-12 px-7 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[15px] font-medium transition-colors shrink-0 cursor-pointer"
+                <div className="space-y-2">
+                  <h3 className="font-extrabold text-lg leading-snug text-white">
+                    Affiliate Partners
+                  </h3>
+                  <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                    Monetise your digital traffic and content with high-paying CPA campaigns.
+                  </p>
+                  <a
+                    href={getAppUrl('/register?role=publisher')}
+                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#38bdf8] hover:text-white"
                   >
-                    Search Programs
-                  </button>
-                </form>
+                    Start earning &rarr;
+                  </a>
+                </div>
+              </div>
 
-                {/* Popular Tag Pills (SWD exact 8px tag styling) */}
-                <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-medium text-[#3F3F3F] mr-0.5">Popular:</span>
-                  {popularChips.map((chip) => (
-                    <button
-                      key={chip}
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery(chip);
-                        handleHeroSearchSubmit();
-                      }}
-                      className="rounded-[8px] border border-[#A2A2A2]/25 bg-white px-3 py-1 text-xs font-medium text-[#020202] hover:border-[#0052FF] hover:text-[#0052FF] transition-colors cursor-pointer"
-                    >
-                      {chip}
-                    </button>
-                  ))}
+              {/* Agencies */}
+              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white/[0.03] backdrop-blur-xl border border-white/10 text-white hover:bg-white/[0.06] hover:border-white/20 hover:scale-[1.02]">
+                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/25">
+                  <Presentation className="h-5 w-5 text-[#38bdf8]" />
+                </div>
+                <div className="space-y-2">
+                  <h3 className="font-extrabold text-lg leading-snug text-white">Agencies</h3>
+                  <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                    Scale client portfolios using tracking systems that simplify marketing
+                    operations.
+                  </p>
+                  <a
+                    href={getAppUrl('/register?role=publisher')}
+                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#38bdf8] hover:text-white"
+                  >
+                    Grow clients &rarr;
+                  </a>
                 </div>
               </div>
             </div>
-
-            {/* Disclosure / Trust Line below hero (SWD signature) */}
-            <p className="mt-4 text-center text-sm text-[#3F3F3F]">
-              Zero setup fees. Brands pay strictly on verified conversions and publishers receive
-              weekly AUD payouts.{' '}
-              <a
-                href="/about"
-                className="text-[#0052FF] underline decoration-[#0052FF]/60 underline-offset-2 hover:text-[#003ECC]"
-              >
-                How Reward Mate works.
-              </a>
-            </p>
           </div>
         </section>
 
-        {/* 2. PARTNER BRANDS STRIP (SWD "Student codes" 6-column tile strip!) */}
-        <section id="brands" className="pt-10">
+        {/* 2. PARTNER BRANDS STRIP (SWD 6-column tile strip) */}
+        <section id="brands" className="pt-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
               <div className="flex flex-wrap items-center gap-3">
@@ -319,15 +268,6 @@ export default function Landing() {
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0052FF]/20 bg-[#0052FF]/[0.06] px-3 py-1 text-xs font-semibold text-[#0052FF]">
                   Australia &amp; Global
                 </span>
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="text-xs font-medium text-[#3F3F3F] hover:text-[#0052FF] underline cursor-pointer"
-                  >
-                    Clear filter &ldquo;{searchQuery}&rdquo;
-                  </button>
-                )}
               </div>
               <a
                 href={getAppUrl('/register')}
@@ -339,9 +279,8 @@ export default function Landing() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              {brands.length > 0 ? (
-                filteredBrands.length > 0 ? (
-                  filteredBrands.slice(0, 6).map((b) => {
+              {brands.length > 0
+                ? brands.slice(0, 6).map((b) => {
                     const name = b.business_name || b.full_name || 'Partner Brand';
                     const slug = slugify(name);
                     return (
@@ -378,153 +317,29 @@ export default function Landing() {
                       </a>
                     );
                   })
-                ) : (
-                  <div className="col-span-full rounded-[9px] bg-white rm-card-shadow p-8 text-center">
-                    <p className="text-sm font-medium text-[#3F3F3F]">
-                      No partner brands matched &ldquo;{searchQuery}&rdquo;.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      className="mt-3 text-sm font-medium text-[#0052FF] underline cursor-pointer"
+                : fallbackBrands.map((item) => (
+                    <a
+                      key={item.name}
+                      href={getAppUrl('/register?role=publisher')}
+                      className="group block text-center"
                     >
-                      Show all partner brands
-                    </button>
-                  </div>
-                )
-              ) : (
-                fallbackBrands.map((item) => (
-                  <a
-                    key={item.name}
-                    href={getAppUrl('/register?role=publisher')}
-                    className="group block text-center"
-                  >
-                    <div className="h-28 rounded-[6px] bg-white p-4 rm-card-shadow flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5">
-                      <span className="font-extrabold text-base tracking-tight text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                        {item.name}
-                      </span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                      <Zap className="h-3.5 w-3.5 fill-current text-[#0052FF] shrink-0" />
-                      <span>{item.payout}</span>
-                    </div>
-                    <div className="text-xs text-[#3F3F3F] mt-0.5">{item.category}</div>
-                  </a>
-                ))
-              )}
+                      <div className="h-28 rounded-[6px] bg-white p-4 rm-card-shadow flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5">
+                        <span className="font-extrabold text-base tracking-tight text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                          {item.name}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                        <Zap className="h-3.5 w-3.5 fill-current text-[#0052FF] shrink-0" />
+                        <span>{item.payout}</span>
+                      </div>
+                      <div className="text-xs text-[#3F3F3F] mt-0.5">{item.category}</div>
+                    </a>
+                  ))}
             </div>
           </div>
         </section>
 
-        {/* 3. SOLUTIONS CARDS (SWD "Top Deals" card aesthetic with floating circular avatar) */}
-        <section id="solutions" className="pt-14">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between gap-3 mb-5">
-              <h2 className="text-[24px] font-bold text-[#020202]">Built for every partner</h2>
-              <a
-                href={getAppUrl('/register')}
-                className="inline-flex items-center gap-0.5 text-[15px] font-medium text-[#0052FF] hover:text-[#003ECC] transition-colors"
-              >
-                <span>Join Free</span>
-                <ChevronRight className="h-4 w-4" />
-              </a>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* Card 1: Advertisers */}
-              <a
-                href={getAppUrl('/register/advertiser')}
-                className="group rounded-[6px] border border-white bg-white rm-card-shadow overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 flex flex-col"
-              >
-                <div className="h-32 bg-[#0052FF] rm-banner-pattern relative p-5 flex items-start justify-end">
-                  <span className="rounded-full bg-white/15 border border-white/25 px-3 py-1 text-xs font-medium text-white">
-                    Risk-Free CPA
-                  </span>
-                  <div className="absolute bottom-3 left-4 h-12 w-12 rounded-full border-2 border-white bg-white shadow-md flex items-center justify-center text-[#0052FF]">
-                    <Briefcase className="h-5 w-5" />
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                  <div>
-                    <h3 className="text-[20px] font-bold leading-snug text-[#040C06] group-hover:text-[#0052FF] transition-colors">
-                      Advertisers &amp; Brands
-                    </h3>
-                    <p className="mt-1.5 text-[15px] leading-[24px] text-[#3F3F3F]">
-                      Turn brand partnerships into automated sales, tracked leads, and scaled profit
-                      with zero setup fees.
-                    </p>
-                  </div>
-                  <div className="pt-1 text-[15px] font-medium text-[#0052FF] inline-flex items-center gap-1">
-                    <span>Grow your brand</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                </div>
-              </a>
-
-              {/* Card 2: Affiliate Partners */}
-              <a
-                href={getAppUrl('/register?role=publisher')}
-                className="group rounded-[6px] border border-white bg-white rm-card-shadow overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 flex flex-col"
-              >
-                <div className="h-32 bg-[#0044D4] rm-banner-pattern relative p-5 flex items-start justify-end">
-                  <span className="rounded-full bg-white/15 border border-white/25 px-3 py-1 text-xs font-medium text-white">
-                    Weekly AUD Payouts
-                  </span>
-                  <div className="absolute bottom-3 left-4 h-12 w-12 rounded-full border-2 border-white bg-white shadow-md flex items-center justify-center text-[#0052FF]">
-                    <User className="h-5 w-5" />
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                  <div>
-                    <h3 className="text-[20px] font-bold leading-snug text-[#040C06] group-hover:text-[#0052FF] transition-colors">
-                      Affiliate Partners
-                    </h3>
-                    <p className="mt-1.5 text-[15px] leading-[24px] text-[#3F3F3F]">
-                      Monetise your website, newsletter, or social audience with high-paying
-                      Australian CPA campaigns.
-                    </p>
-                  </div>
-                  <div className="pt-1 text-[15px] font-medium text-[#0052FF] inline-flex items-center gap-1">
-                    <span>Start earning</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                </div>
-              </a>
-
-              {/* Card 3: Agencies */}
-              <a
-                href={getAppUrl('/register?role=publisher')}
-                className="group rounded-[6px] border border-white bg-white rm-card-shadow overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 flex flex-col"
-              >
-                <div className="h-32 bg-[#003ECC] rm-banner-pattern relative p-5 flex items-start justify-end">
-                  <span className="rounded-full bg-white/15 border border-white/25 px-3 py-1 text-xs font-medium text-white">
-                    Multi-Brand Scale
-                  </span>
-                  <div className="absolute bottom-3 left-4 h-12 w-12 rounded-full border-2 border-white bg-white shadow-md flex items-center justify-center text-[#0052FF]">
-                    <Presentation className="h-5 w-5" />
-                  </div>
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
-                  <div>
-                    <h3 className="text-[20px] font-bold leading-snug text-[#040C06] group-hover:text-[#0052FF] transition-colors">
-                      Marketing Agencies
-                    </h3>
-                    <p className="mt-1.5 text-[15px] leading-[24px] text-[#3F3F3F]">
-                      Scale client portfolios using transparent tracking systems that simplify
-                      performance operations.
-                    </p>
-                  </div>
-                  <div className="pt-1 text-[15px] font-medium text-[#0052FF] inline-flex items-center gap-1">
-                    <span>Grow client ROI</span>
-                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </div>
-                </div>
-              </a>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. UNIFIED VALUE PROPS CARD (Exact SWD "Save with Student Wow Deals" style + duotone line-art SVGs!) */}
+        {/* 3. UNIFIED VALUE PROPS CARD (SWD "Save with Student Wow Deals" style + duotone line-art SVGs) */}
         <section className="pt-14">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-[9px] bg-white rm-card-shadow p-8 sm:p-10">
@@ -535,7 +350,6 @@ export default function Landing() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
                 {/* Pillar 1 */}
                 <div className="flex flex-col items-center">
-                  {/* SWD-style Duotone Line Illustration (Black stroke + RewardMate Sky #38BDF8 fill) */}
                   <svg className="h-16 w-16 mb-4" viewBox="0 0 64 64" fill="none" aria-hidden="true">
                     <rect x="14" y="18" width="38" height="28" rx="6" fill="#38BDF8" fillOpacity="0.35" />
                     <rect x="10" y="14" width="38" height="28" rx="6" fill="#FFFFFF" stroke="#020202" strokeWidth="2.2" />
@@ -599,7 +413,7 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 5. TAILORED FOR YOUR GROWTH (Publisher / Advertiser Switcher + Live Feed Card) */}
+        {/* 4. TAILORED FOR YOUR GROWTH (Publisher / Advertiser Switcher + Live Feed Card) */}
         <section id="features" className="pt-14">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
@@ -802,7 +616,7 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 6. TRANSPARENT PRICING MODEL */}
+        {/* 5. TRANSPARENT PRICING MODEL */}
         <section id="pricing" className="pt-14">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="mb-6">
@@ -915,7 +729,7 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 7. SOLID BRAND CTA BANNER (Exact SWD "Found a new deal?" banner in RewardMate #0052FF!) */}
+        {/* 6. SOLID BRAND CTA BANNER */}
         <section className="pt-11">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-[10px] bg-[#0052FF] rm-banner-pattern rm-card-shadow px-6 py-10 sm:px-12 text-white flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
@@ -946,11 +760,10 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* 8. FAQ SECTION (Clean SWD white cards on #FAFAFA) */}
+        {/* 7. FAQ SECTION */}
         <section id="faq" className="pt-14 pb-16">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Left Summary Card */}
               <div className="lg:col-span-4 rounded-[9px] bg-white rm-card-shadow p-6 sm:p-8 space-y-4">
                 <h2 className="text-[24px] font-bold text-[#020202]">
                   Frequently asked questions
@@ -969,7 +782,6 @@ export default function Landing() {
                 </div>
               </div>
 
-              {/* Right Accordion Cards */}
               <div className="lg:col-span-8 space-y-3.5">
                 {faqs.map((faq, idx) => (
                   <div
@@ -1002,10 +814,9 @@ export default function Landing() {
         </section>
       </main>
 
-      {/* Solid RewardMate Blue SWD-Style Footer */}
       <PublicFooter />
 
-      {/* Crisp Light Social Proof Notification */}
+      {/* Social Proof Notification */}
       {notification && (
         <div
           className={`fixed bottom-6 left-6 z-50 max-w-sm w-[calc(100vw-3rem)] bg-white border border-[#A2A2A2]/25 rounded-full py-3 px-4 pr-5 rm-card-shadow flex items-center gap-3 transition-all duration-500 ease-out text-[#181818] ${

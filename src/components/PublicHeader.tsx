@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   Search,
@@ -9,7 +8,6 @@ import {
   HelpCircle,
   Menu,
   X,
-  User,
 } from 'lucide-react';
 import { getAppUrl } from '../lib/domain';
 import { RewardMateLogo } from './RewardMateLogo';
@@ -17,25 +15,19 @@ import { useAuth } from '../contexts/AuthContext';
 
 interface PublicHeaderProps {
   activePath?: 'home' | 'about' | 'contact' | 'terms' | 'brand';
-  searchQuery?: string;
-  onSearchChange?: (query: string) => void;
-  onSearchSubmit?: (query: string) => void;
+  variant?: 'overlay' | 'solid';
+  showAnnouncement?: boolean;
 }
 
 export function PublicHeader({
   activePath = 'home',
-  searchQuery,
-  onSearchChange,
-  onSearchSubmit,
+  variant = 'solid',
+  showAnnouncement = false,
 }: PublicHeaderProps) {
   const { isAuthenticated } = useAuth();
-  const navigate = useNavigate();
   const [isResourcesOpen, setIsResourcesOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [localSearch, setLocalSearch] = useState(searchQuery ?? '');
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const currentSearch = searchQuery !== undefined ? searchQuery : localSearch;
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -47,51 +39,62 @@ export function PublicHeader({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleSearchInput = (val: string) => {
-    setLocalSearch(val);
-    onSearchChange?.(val);
-  };
-
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (onSearchSubmit) {
-      onSearchSubmit(currentSearch);
-    } else if (currentSearch.trim()) {
-      navigate(`/?q=${encodeURIComponent(currentSearch.trim())}#brands`);
-    } else {
-      navigate('/#brands');
-    }
-  };
+  const isOverlay = variant === 'overlay';
 
   return (
-    <header className="sticky top-0 z-40 w-full font-sans">
-      {/* Primary Brand Navigation Bar (SWD solid brand bar in RewardMate #0052FF) */}
-      <div className="bg-[#0052FF] text-white h-[68px] shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
-          {/* Left: Brand Wordmark */}
+    <>
+      {showAnnouncement && (
+        <div className="bg-[#0047FF] text-white text-center py-2 px-4 text-[10px] sm:text-xs font-bold tracking-wide flex items-center justify-center gap-1 z-[60] relative font-sans">
+          <span className="hidden sm:inline">Australia&apos;s premier performance affiliate network.</span>
+          <span className="sm:hidden">Australia&apos;s independent affiliate network.</span>
+          <a
+            href={getAppUrl('/register')}
+            className="underline hover:text-blue-100 transition-colors flex items-center gap-0.5 ml-1"
+          >
+            Open account &rarr;
+          </a>
+        </div>
+      )}
+
+      <header
+        className={
+          isOverlay
+            ? 'absolute top-10 sm:top-12 left-0 w-full z-50 bg-transparent font-sans'
+            : 'w-full bg-[#070913] py-5 border-b border-white/5 relative z-50 font-sans'
+        }
+      >
+        <div
+          className={`max-w-7xl mx-auto px-6 sm:px-8 flex items-center justify-between relative ${
+            isOverlay ? 'h-16 sm:h-20' : ''
+          }`}
+        >
           <a
             href="/"
-            className="flex items-center shrink-0 cursor-pointer"
-            aria-label="Reward Mate Home"
+            className="flex items-center cursor-pointer"
+            onClick={(e) => {
+              if (activePath === 'home') {
+                e.preventDefault();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }}
           >
             <RewardMateLogo
               variant="light"
-              imgClassName="h-6 sm:h-7 w-auto object-contain"
+              imgClassName="h-6 sm:h-8 w-auto object-contain transition-all"
               tmClassName="text-[8px] sm:text-[9px]"
             />
           </a>
 
-          {/* Center-Left: Inline Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-1 text-[15px] font-medium text-white/95">
+          <nav className="hidden md:flex items-center space-x-3 text-sm font-bold transition-all text-white/90">
             <a
-              href="/#features"
-              className="px-3.5 py-2 rounded-full hover:bg-white/15 transition-colors"
+              href={activePath === 'home' ? '#features' : '/#features'}
+              className="transition-all hover:bg-white/10 hover:text-white py-1.5 px-3.5 rounded-full"
             >
               Features
             </a>
             <a
-              href="/#pricing"
-              className="px-3.5 py-2 rounded-full hover:bg-white/15 transition-colors"
+              href={activePath === 'home' ? '#pricing' : '/#pricing'}
+              className="transition-all hover:bg-white/10 hover:text-white py-1.5 px-3.5 rounded-full"
             >
               Pricing
             </a>
@@ -101,8 +104,8 @@ export function PublicHeader({
               <button
                 type="button"
                 onClick={() => setIsResourcesOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-[15px] font-medium transition-colors cursor-pointer ${
-                  isResourcesOpen ? 'bg-white/20 text-white' : 'hover:bg-white/15'
+                className={`flex items-center gap-1 py-1.5 px-3.5 rounded-full text-sm font-bold transition-all cursor-pointer ${
+                  isResourcesOpen ? 'bg-white/10 text-white' : 'hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span>Resources</span>
@@ -114,18 +117,18 @@ export function PublicHeader({
               </button>
 
               {isResourcesOpen && (
-                <div className="absolute top-[52px] left-1/2 -translate-x-1/2 w-80 bg-white text-[#181818] rounded-[9px] p-4 rm-card-shadow border border-[#A2A2A2]/20 z-50">
-                  <div className="space-y-1.5 text-left">
+                <div className="absolute top-12 left-1/2 -translate-x-1/2 w-80 bg-white text-[#181818] rounded-[9px] p-5 rm-card-shadow border border-[#A2A2A2]/20 z-[100] animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="space-y-3 text-left">
                     <a
-                      href="/#brands"
+                      href={activePath === 'home' ? '#brands' : '/#brands'}
                       onClick={() => setIsResourcesOpen(false)}
-                      className="flex items-start gap-3.5 p-2.5 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
+                      className="flex items-start gap-4 p-2 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
                     >
-                      <Search className="h-4 w-4 text-[#0052FF] shrink-0 mt-1" />
-                      <div>
-                        <div className="font-semibold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          Advertiser Directory
-                        </div>
+                      <Search className="h-5 w-5 text-[#0052FF] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <h4 className="font-bold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                          Advertiser directory
+                        </h4>
                         <p className="text-xs text-[#3F3F3F] leading-relaxed">
                           Search and connect with brands across every industry.
                         </p>
@@ -133,49 +136,49 @@ export function PublicHeader({
                     </a>
 
                     <a
-                      href="/#features"
+                      href={activePath === 'home' ? '#features' : '/#features'}
                       onClick={() => setIsResourcesOpen(false)}
-                      className="flex items-start gap-3.5 p-2.5 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
+                      className="flex items-start gap-4 p-2 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
                     >
-                      <Zap className="h-4 w-4 text-[#0052FF] shrink-0 mt-1" />
-                      <div>
-                        <div className="font-semibold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          Platform Features
-                        </div>
+                      <Zap className="h-5 w-5 text-[#0052FF] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <h4 className="font-bold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                          Product releases
+                        </h4>
                         <p className="text-xs text-[#3F3F3F] leading-relaxed">
-                          Real-time tracking, custom links, and automated payouts.
+                          Stay informed with our latest platform innovations and updates.
                         </p>
                       </div>
                     </a>
 
                     <a
-                      href="/#faq"
+                      href="#"
                       onClick={() => setIsResourcesOpen(false)}
-                      className="flex items-start gap-3.5 p-2.5 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
+                      className="flex items-start gap-4 p-2 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
                     >
-                      <HelpCircle className="h-4 w-4 text-[#0052FF] shrink-0 mt-1" />
-                      <div>
-                        <div className="font-semibold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          FAQ & Help
-                        </div>
+                      <Mic className="h-5 w-5 text-[#0052FF] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <h4 className="font-bold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                          Podcast
+                        </h4>
                         <p className="text-xs text-[#3F3F3F] leading-relaxed">
-                          Quick answers about Reward Mate and CPA marketing.
+                          Practical affiliate marketing advice and industry insights.
                         </p>
                       </div>
                     </a>
 
                     <a
-                      href="/about"
+                      href={activePath === 'home' ? '#faq' : '/#faq'}
                       onClick={() => setIsResourcesOpen(false)}
-                      className="flex items-start gap-3.5 p-2.5 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
+                      className="flex items-start gap-4 p-2 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
                     >
-                      <BookOpen className="h-4 w-4 text-[#0052FF] shrink-0 mt-1" />
-                      <div>
-                        <div className="font-semibold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          Who We Are
-                        </div>
+                      <HelpCircle className="h-5 w-5 text-[#0052FF] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <h4 className="font-bold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                          FAQ
+                        </h4>
                         <p className="text-xs text-[#3F3F3F] leading-relaxed">
-                          Learn about our Queensland-owned independent network.
+                          Get quick answers about Reward Mate and affiliate best practices.
                         </p>
                       </div>
                     </a>
@@ -183,15 +186,15 @@ export function PublicHeader({
                     <a
                       href="/contact"
                       onClick={() => setIsResourcesOpen(false)}
-                      className="flex items-start gap-3.5 p-2.5 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
+                      className="flex items-start gap-4 p-2 rounded-[8px] hover:bg-[#FAFAFA] transition-colors group"
                     >
-                      <Mic className="h-4 w-4 text-[#0052FF] shrink-0 mt-1" />
-                      <div>
-                        <div className="font-semibold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          Partner Support
-                        </div>
+                      <BookOpen className="h-5 w-5 text-[#0052FF] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <h4 className="font-bold text-sm text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                          Market Insights
+                        </h4>
                         <p className="text-xs text-[#3F3F3F] leading-relaxed">
-                          Speak directly with our Australian partnerships team.
+                          Expert affiliate marketing insights and industry trends.
                         </p>
                       </div>
                     </a>
@@ -202,159 +205,122 @@ export function PublicHeader({
 
             <a
               href="/about"
-              className={`px-3.5 py-2 rounded-full transition-colors ${
-                activePath === 'about' ? 'bg-white/20 text-white' : 'hover:bg-white/15'
+              className={`transition-all py-1.5 px-3.5 rounded-full ${
+                activePath === 'about'
+                  ? 'bg-white/10 text-white'
+                  : 'hover:bg-white/10 hover:text-white'
               }`}
             >
               Who we are
             </a>
-            <a
-              href="/contact"
-              className={`px-3.5 py-2 rounded-full transition-colors ${
-                activePath === 'contact' ? 'bg-white/20 text-white' : 'hover:bg-white/15'
-              }`}
-            >
-              Contact
-            </a>
           </nav>
 
-          {/* Center-Right: Translucent Pill Search Bar (SWD signature) */}
-          <form
-            onSubmit={handleFormSubmit}
-            className="hidden md:flex items-center relative flex-1 max-w-[230px] xl:max-w-[260px]"
-          >
-            <Search className="h-4 w-4 text-white/80 absolute left-3.5 pointer-events-none" />
-            <input
-              type="text"
-              value={currentSearch}
-              onChange={(e) => handleSearchInput(e.target.value)}
-              placeholder="Search brands..."
-              aria-label="Search partner brands"
-              className="h-9 w-full rounded-full border border-white/30 bg-white/15 pl-9 pr-4 text-sm text-white placeholder:text-white/80 focus:outline-none focus:bg-white/25 focus:border-white/60 transition-all"
-            />
-          </form>
-
-          {/* Right: Auth Actions & Mobile Toggle */}
-          <div className="flex items-center gap-2 shrink-0">
-            {isAuthenticated ? (
-              <a
-                href="/dashboard"
-                className="hidden sm:inline-flex items-center justify-center rounded-full border-2 border-white px-5 py-1.5 text-[15px] font-medium text-white hover:bg-white hover:text-[#0052FF] transition-colors"
-              >
-                Dashboard
-              </a>
-            ) : (
-              <div className="hidden sm:flex items-center gap-2">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            <div className="hidden sm:flex items-center space-x-3 sm:space-x-4">
+              {isAuthenticated ? (
                 <a
-                  href={getAppUrl('/login')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[15px] font-medium text-white/95 hover:bg-white/15 transition-colors"
+                  href="/dashboard"
+                  className="bg-[#0052FF] text-white hover:bg-[#003ECC] px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm"
                 >
-                  <User className="h-4 w-4" />
-                  <span>Login</span>
+                  Dashboard
                 </a>
-                <a
-                  href={getAppUrl('/register')}
-                  className="inline-flex items-center justify-center rounded-full border-2 border-white px-5 py-1.5 text-[15px] font-medium text-white hover:bg-white hover:text-[#0052FF] transition-colors"
-                >
-                  Join now
-                </a>
-              </div>
-            )}
+              ) : (
+                <>
+                  <a
+                    href={getAppUrl('/login')}
+                    className="border border-white/20 text-white hover:bg-white/10 hover:border-white/30 px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm"
+                  >
+                    Login
+                  </a>
+                  <a
+                    href={getAppUrl('/register')}
+                    className="bg-white text-black hover:bg-white/95 px-4 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm"
+                  >
+                    Register
+                  </a>
+                </>
+              )}
+            </div>
 
+            {/* Mobile Hamburger Menu Toggle */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden p-2 text-white/90 hover:text-white hover:bg-white/15 rounded-full transition-colors cursor-pointer"
-              aria-label="Toggle menu"
+              className="md:hidden p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+              aria-label="Open Menu"
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
           </div>
-        </div>
-      </div>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden bg-white border-b border-slate-200 rm-card-shadow px-4 py-5 space-y-4">
-          <form onSubmit={handleFormSubmit} className="relative md:hidden">
-            <Search className="h-4 w-4 text-[#3F3F3F] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={currentSearch}
-              onChange={(e) => handleSearchInput(e.target.value)}
-              placeholder="Search partner brands..."
-              className="h-11 w-full rounded-full border border-[#A2A2A2]/35 bg-[#FAFAFA] pl-10 pr-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white"
-            />
-          </form>
+          {/* Mobile Dropdown Navigation Menu */}
+          {mobileMenuOpen && (
+            <div className="absolute top-16 sm:top-20 left-6 right-6 sm:left-8 sm:right-8 bg-[#090b16]/90 backdrop-blur-xl border border-white/10 rounded-[24px] p-8 sm:p-10 shadow-2xl flex flex-col space-y-6 md:hidden animate-in fade-in slide-in-from-top-4 duration-200 z-[100] text-white overflow-hidden">
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[240px] h-[100px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-30 blur-xl pointer-events-none" />
 
-          <nav className="flex flex-col space-y-1 text-[15px] font-medium text-[#020202]">
-            <a
-              href="/#features"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-[8px] hover:bg-[#FAFAFA] hover:text-[#0052FF]"
-            >
-              Features
-            </a>
-            <a
-              href="/#pricing"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-[8px] hover:bg-[#FAFAFA] hover:text-[#0052FF]"
-            >
-              Pricing
-            </a>
-            <a
-              href="/#faq"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-[8px] hover:bg-[#FAFAFA] hover:text-[#0052FF]"
-            >
-              FAQ
-            </a>
-            <a
-              href="/about"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-[8px] hover:bg-[#FAFAFA] hover:text-[#0052FF]"
-            >
-              Who we are
-            </a>
-            <a
-              href="/contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2.5 rounded-[8px] hover:bg-[#FAFAFA] hover:text-[#0052FF]"
-            >
-              Contact
-            </a>
-          </nav>
-
-          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row gap-2.5">
-            {isAuthenticated ? (
-              <a
-                href="/dashboard"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full rm-btn-primary h-11 text-sm"
-              >
-                Go to Dashboard
-              </a>
-            ) : (
-              <>
+              <nav className="flex flex-col space-y-5 relative z-10 text-left">
                 <a
-                  href={getAppUrl('/register')}
+                  href={activePath === 'home' ? '#features' : '/#features'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full rm-btn-primary h-11 text-sm"
+                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
                 >
-                  Join now
+                  Features
                 </a>
                 <a
-                  href={getAppUrl('/login')}
+                  href={activePath === 'home' ? '#pricing' : '/#pricing'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full rm-btn-outline h-11 text-sm"
+                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
                 >
-                  Login
+                  Pricing
                 </a>
-              </>
-            )}
-          </div>
+                <a
+                  href="/about"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
+                >
+                  Who we are
+                </a>
+                <a
+                  href={activePath === 'home' ? '#faq' : '/#faq'}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
+                >
+                  FAQ
+                </a>
+              </nav>
+
+              <div className="pt-6 border-t border-white/10 flex flex-col space-y-3 relative z-10">
+                {isAuthenticated ? (
+                  <a
+                    href="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full bg-[#0052FF] hover:bg-[#003ECC] text-white py-3.5 rounded-full font-bold text-center transition-all shadow-lg flex items-center justify-center text-sm"
+                  >
+                    Dashboard
+                  </a>
+                ) : (
+                  <>
+                    <a
+                      href={getAppUrl('/register')}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full bg-white hover:bg-white/90 text-black py-3.5 rounded-full font-bold text-center transition-all shadow-lg flex items-center justify-center text-sm"
+                    >
+                      Register
+                    </a>
+                    <a
+                      href={getAppUrl('/login')}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="w-full border border-white/20 hover:border-white/40 text-white py-3.5 rounded-full font-bold text-center transition-all flex items-center justify-center text-sm"
+                    >
+                      Log in
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
-      )}
-    </header>
+      </header>
+    </>
   );
 }
