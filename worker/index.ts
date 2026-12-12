@@ -2,6 +2,7 @@
 
 interface Env {
   ASSETS: Fetcher;
+  AI?: Ai;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
 }
@@ -199,6 +200,71 @@ async function parsePostBody(request: Request): Promise<Record<string, unknown>>
   return request.json().catch(() => ({})) as Promise<Record<string, unknown>>;
 }
 
+interface AiChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+function buildAiSystemPrompt(context: Record<string, any> | undefined): string {
+  const role = String(context?.role || 'publisher').toLowerCase();
+  const userName = context?.userName || 'Partner';
+  const businessName = context?.businessName || '';
+  const stats = context?.stats || {};
+  const campaigns = Array.isArray(context?.campaigns) ? context.campaigns.slice(0, 12) : [];
+  const links = Array.isArray(context?.links) ? context.links.slice(0, 10) : [];
+
+  const campaignLines =
+    campaigns.length > 0
+      ? campaigns
+          .map(
+            (c: any) =>
+              `- ${c.name} (${c.payout_type === 'revshare' ? `${c.payout_amount}% RevShare` : `$${Number(c.payout_amount || 0).toFixed(2)} AUD ${String(c.payout_type || 'cpa').toUpperCase()}`}, status: ${c.status || 'active'}, URL: ${c.landing_page_url || 'N/A'})`
+          )
+          .join('\n')
+      : '- No active campaigns yet.';
+
+  const linkLines =
+    links.length > 0
+      ? links
+          .map(
+            (l: any) =>
+              `- ${l.campaign_name || l.code}: https://click.rewardmate.com.au/r/${l.code}`
+          )
+          .join('\n')
+      : '- No tracking links generated yet.';
+
+  return `You are Reward Mate AI, the built-in performance marketing co-pilot for Reward Mate — Australia's independent affiliate network (rewardmate.com.au).
+Be concise, practical, encouraging, and specific. Use Australian English and AUD currency. Format answers cleanly with short paragraphs or bullet points so they are easy to scan and copy.
+
+Platform facts you know:
+- Click tracking subdomain: https://click.rewardmate.com.au/r/<code> (also accepts ?sub1=...&sub2=...&url=<encoded_deep_link> for SubID tracking and deep linking).
+- First-party attribution pixel: <script src="https://click.rewardmate.com.au/rm-pixel.js" async></script> + window.RewardMate.trackConversion({ secret, orderId, amount, coupon, currency: 'AUD' }).
+- Server-to-Server (S2S) postback endpoint: https://click.rewardmate.com.au/api/postback?secret=<SECRET>&click_id={rm_click_id}&order_id={order_id}&amount={order_total}&currency=AUD (also supports clickless coupon attribution via &coupon=CODE).
+- Payouts: Publishers configure PayPal or Australian Bank Transfer (BSB + Account Number) in Account Settings and withdraw cleared wallet earnings from the Wallet tab.
+
+Current signed-in user context:
+- Role: ${role}
+- Name: ${userName}${businessName ? ` (${businessName})` : ''}
+- Live metrics: ${JSON.stringify(stats)}
+- Available/owned campaigns:
+${campaignLines}
+- Tracking links:
+${linkLines}
+
+When the user asks for ad copy, email copy, social scripts, or strategy, tailor it directly to their real campaigns and include their real click.rewardmate.com.au tracking link when available. Never fabricate conversions or balances that contradict the live metrics above.`;
+}
+
+function extractAiReply(result: unknown): string {
+  if (!result) return '';
+  if (typeof result === 'string') return result.trim();
+  const obj = result as Record<string, any>;
+  if (typeof obj.response === 'string') return obj.response.trim();
+  if (Array.isArray(obj.choices) && obj.choices[0]?.message?.content) {
+    return String(obj.choices[0].message.content).trim();
+  }
+  return '';
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -305,6 +371,99 @@ export default {
         })
       );
       return Response.json(data, { status: httpStatus, headers: CORS_HEADERS });
+    }
+
+    // 2B. Reward Mate AI Co-Pilot Endpoint: POST /api/ai/chat
+    if (pathname === '/api/ai/chat' && request.method === 'POST') {
+      if (!env.AI) {
+        return Response.json(
+          { ok: false, error: 'Workers AI binding is not configured on this environment.' },
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+
+      const body = (await request.json().catch(() => ({}))) as {
+        messages?: AiChatMessage[];
+        context?: Record<string, any>;
+      };
+
+      const incoming = Array.isArray(body.messages) ? body.messages : [];
+      const sanitized: AiChatMessage[] = incoming
+        .filter(
+          (m): m is AiChatMessage =>
+            !!m &&
+            (m.role === 'user' || m.role === 'assistant') &&
+            typeof m.content === 'string' &&
+            m.content.trim().length > 0
+        )
+        .slice(-10)
+        .map((m) => ({
+          role: m.role,
+          content: m.content.trim().slice(0, 2000),
+        }));
+
+      if (sanitized.length === 0) {
+        return Response.json(
+          { ok: false, error: 'Please provide at least one message.' },
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const systemPrompt = buildAiSystemPrompt(body.context);
+      const chatMessages = [{ role: 'system' as const, content: systemPrompt }, ...sanitized];
+      const primaryModel = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+      const fallbackModel = '@cf/meta/llama-3.1-8b-instruct-fast';
+
+      try {
+        let modelUsed = primaryModel;
+        let rawResult: unknown;
+        try {
+          rawResult = await env.AI.run(primaryModel as any, {
+            messages: chatMessages,
+            max_tokens: 750,
+            temperature: 0.5,
+          });
+        } catch {
+          modelUsed = fallbackModel;
+          rawResult = await env.AI.run(fallbackModel as any, {
+            messages: chatMessages,
+            max_tokens: 750,
+            temperature: 0.5,
+          });
+        }
+
+        const reply = extractAiReply(rawResult);
+        if (!reply) {
+          throw new Error('Empty AI response');
+        }
+
+        console.log(
+          JSON.stringify({
+            event: 'ai_chat_completed',
+            host: hostname,
+            role: body.context?.role || 'unknown',
+            model: modelUsed,
+            turns: sanitized.length,
+          })
+        );
+
+        return Response.json(
+          { ok: true, reply, model: modelUsed },
+          { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
+        );
+      } catch (err: any) {
+        console.log(
+          JSON.stringify({
+            event: 'ai_chat_error',
+            host: hostname,
+            error: err?.message || 'AI inference failed',
+          })
+        );
+        return Response.json(
+          { ok: false, error: 'AI assistant is temporarily busy. Please try again in a moment.' },
+          { status: 502, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // 3. Edge Click Tracker & 302 Redirect:

@@ -1080,6 +1080,7 @@ export interface ProgramApplication {
 export interface BrandCreative {
   id: string;
   advertiser_id: string;
+  campaign_id?: string | null;
   title: string;
   image_url: string;
   banner_size: string;

@@ -27,6 +27,7 @@ import type { PayoutRequest } from '../lib/networkApi';
 import { PublisherCreativesTab } from '../components/publisher/PublisherCreativesTab';
 import { PublisherOpportunitiesTab } from '../components/publisher/PublisherOpportunitiesTab';
 import { PublisherReportingTab } from '../components/publisher/PublisherReportingTab';
+import { AskAiDrawer } from '../components/AskAiDrawer';
 
 export const formatUserId = (id: string | undefined): string => {
   if (!id) return '';
@@ -59,6 +60,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showMessages, setShowMessages] = useState(false);
+  const [showAskAi, setShowAskAi] = useState(false);
   const [selectedCampaignForModal, setSelectedCampaignForModal] = useState<Campaign | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [advertiserSearchText, setAdvertiserSearchText] = useState('');
@@ -944,7 +946,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
           <div className="flex items-center space-x-4">
             {/* Ask AI Pill button */}
             <button 
-              onClick={() => toast.info('AI assistant launch is coming soon!')}
+              onClick={() => setShowAskAi(true)}
               className="bg-gradient-to-r from-[#7c3aed] to-[#0052FF] hover:from-[#6d28d9] hover:to-[#0042cc] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-white cursor-pointer shadow-md shadow-violet-500/10 hover:shadow-lg hover:shadow-violet-500/20 transition-all transform active:scale-95 group"
             >
               <Sparkles className="h-4 w-4 text-violet-200 group-hover:rotate-12 transition-transform duration-300" />
@@ -3051,6 +3053,38 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
           </div>
         </div>
       )}
+
+      <AskAiDrawer
+        isOpen={showAskAi}
+        onClose={() => setShowAskAi(false)}
+        context={{
+          role: 'publisher',
+          userName: profile?.full_name || profile?.email,
+          businessName: profile?.business_name,
+          stats: {
+            Clicks: clicks.length,
+            Conversions: conversions.length,
+            'Approved Earnings': `$${conversions
+              .filter((c) => c.status === 'approved')
+              .reduce((s, c) => s + Number(c.payout || 0), 0)
+              .toFixed(2)} AUD`,
+            'Wallet Balance': `$${Number(profile?.wallet_balance || 0).toFixed(2)} AUD`,
+            'Payout Method': profile?.payout_method || 'Not configured',
+          },
+          campaigns: campaigns.map((c) => ({
+            name: c.name,
+            payout_type: c.payout_type,
+            payout_amount: Number(c.payout_amount || 0),
+            status: c.status,
+            landing_page_url: c.landing_page_url,
+          })),
+          links: myLinks.map((l) => ({
+            code: l.code,
+            campaign_name:
+              l.campaign?.name || campaigns.find((c) => c.id === l.campaign_id)?.name,
+          })),
+        }}
+      />
     </div>
   );
 }

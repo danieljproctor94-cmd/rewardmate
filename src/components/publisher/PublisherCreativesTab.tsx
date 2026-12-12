@@ -65,7 +65,10 @@ export function PublisherCreativesTab({
   const sizes = ['All', ...Array.from(new Set(creatives.map((c) => c.banner_size)))];
 
   const handleCopyEmbed = async (creative: BrandCreative) => {
-    const matchingCamp = approvedCampaigns.find((c) => c.advertiser_id === creative.advertiser_id);
+    const matchingCamp =
+      (creative.campaign_id
+        ? approvedCampaigns.find((c) => c.id === creative.campaign_id)
+        : null) || approvedCampaigns.find((c) => c.advertiser_id === creative.advertiser_id);
     if (!matchingCamp) {
       toast.error('Apply and get approved for this brand first to generate a tracked embed code.');
       return;

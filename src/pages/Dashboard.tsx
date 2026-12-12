@@ -23,15 +23,17 @@ import {
 import type { PlatformBankDetails } from '../lib/networkApi';
 import { AdvertiserTrackingTab } from '../components/advertiser/AdvertiserTrackingTab';
 import { AdvertiserCouponsTab } from '../components/advertiser/AdvertiserCouponsTab';
+import { AdvertiserCreativesSection } from '../components/advertiser/AdvertiserCreativesSection';
 import { AdminCampaignsTab } from '../components/admin/AdminCampaignsTab';
 import { AdminPayoutsTab } from '../components/admin/AdminPayoutsTab';
+import { AskAiDrawer } from '../components/AskAiDrawer';
 import { toast } from 'sonner';
 import { 
   LogOut, DollarSign, MousePointer, Plus, 
   TrendingUp, Check, X, AlertCircle, FolderKanban, Users, Mail, Bell,
   ChevronLeft, ChevronRight, Menu, Sliders, Building, LayoutDashboard,
   Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil,
-  Code, Tag, Wallet, Pause, Play
+  Code, Tag, Wallet, Pause, Play, Sparkles
 } from 'lucide-react';
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
@@ -407,6 +409,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
   const { updateProfileDetails } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [showAskAi, setShowAskAi] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'campaigns' | 'wallet' | 'messages' | 'affiliates' | 'brand-settings' | 'transactions' | 'tracking' | 'coupons'>('overview');
   const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -452,6 +455,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
   }, [pendingApplicationsCount]);
 
   const [brandCreatives, setBrandCreatives] = useState<BrandCreative[]>([]);
+  const [selectedCreativeCampaignFilter, setSelectedCreativeCampaignFilter] = useState<string>('all');
   const [clicks, setClicks] = useState<Click[]>([]);
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [creativeImageUrl, setCreativeImageUrl] = useState('');
@@ -1149,6 +1153,15 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
           </div>
 
           <div className="flex items-center space-x-4">
+            {/* Ask AI Pill button */}
+            <button
+              onClick={() => setShowAskAi(true)}
+              className="bg-gradient-to-r from-[#7c3aed] to-[#0052FF] hover:from-[#6d28d9] hover:to-[#0042cc] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-white cursor-pointer shadow-md shadow-violet-500/10 hover:shadow-lg hover:shadow-violet-500/20 transition-all transform active:scale-95 group"
+            >
+              <Sparkles className="h-4 w-4 text-violet-200 group-hover:rotate-12 transition-transform duration-300" />
+              <span>Ask AI</span>
+            </button>
+
             <button
               onClick={() => setActiveTab('wallet')}
               className="text-right hover:opacity-80 transition-opacity cursor-pointer focus:outline-none block"
@@ -1515,6 +1528,20 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              setSelectedCreativeCampaignFilter(camp.id);
+                              document
+                                .getElementById('campaign-creatives-panel')
+                                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }}
+                            className="border border-[#0052FF]/25 bg-[#0052FF]/5 hover:bg-[#0052FF]/10 text-[#0052FF] font-extrabold text-[10px] h-8 px-3.5 rounded-xl transition-all cursor-pointer shadow-sm inline-flex items-center gap-1.5"
+                          >
+                            <ImageIcon className="h-3 w-3" />
+                            <span>
+                              Creatives ({brandCreatives.filter((cr) => cr.campaign_id === camp.id || !cr.campaign_id).length})
+                            </span>
+                          </button>
                           {(camp.status === 'active' || camp.status === 'paused') && (
                             <button
                               onClick={() => handleToggleCampaignStatus(camp)}
@@ -1547,6 +1574,16 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                   ))}
                 </div>
               )}
+
+              {/* Campaign Creatives & Banners Manager */}
+              <AdvertiserCreativesSection
+                advertiserId={profile.id}
+                campaigns={campaigns}
+                creatives={brandCreatives}
+                selectedCampaignFilter={selectedCreativeCampaignFilter}
+                onSelectCampaignFilter={setSelectedCreativeCampaignFilter}
+                onRefresh={loadData}
+              />
             </div>
           )}
 
@@ -3089,6 +3126,35 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
           </div>
         );
       })()}
+
+      <AskAiDrawer
+        isOpen={showAskAi}
+        onClose={() => setShowAskAi(false)}
+        context={{
+          role: 'advertiser',
+          userName: profile?.full_name || profile?.email,
+          businessName: profile?.business_name,
+          stats: {
+            Campaigns: campaigns.length,
+            Clicks: clicks.length,
+            Conversions: conversions.length,
+            'Approved Affiliates': programApplications.filter((a) => a.status === 'approved').length,
+          },
+          campaigns: campaigns.map((c) => ({
+            name: c.name,
+            payout_type: c.payout_type,
+            payout_amount: Number(c.payout_amount || 0),
+            status: c.status,
+            landing_page_url: c.landing_page_url,
+          })),
+          links: affiliateLinks
+            .filter((l) => campaigns.some((c) => c.id === l.campaign_id))
+            .map((l) => ({
+              code: l.code,
+              campaign_name: campaigns.find((c) => c.id === l.campaign_id)?.name,
+            })),
+        }}
+      />
     </div>
   );
 }
@@ -3101,6 +3167,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const { impersonateUser, updateProfileDetails } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [showAskAi, setShowAskAi] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
   const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
@@ -4044,6 +4111,13 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           </div>
 
           <div className="flex items-center space-x-6">
+            <button
+              onClick={() => setShowAskAi(true)}
+              className="bg-gradient-to-r from-[#7c3aed] to-[#0052FF] hover:from-[#6d28d9] hover:to-[#0042cc] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 text-white cursor-pointer shadow-md shadow-violet-500/10 hover:shadow-lg hover:shadow-violet-500/20 transition-all transform active:scale-95 group"
+            >
+              <Sparkles className="h-4 w-4 text-violet-200 group-hover:rotate-12 transition-transform duration-300" />
+              <span>Ask AI</span>
+            </button>
             <div className="flex items-center space-x-4">
               {/* Mail dropdown */}
               <div className="relative">
@@ -6272,6 +6346,35 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
 
         </main>
       </div>
+
+      <AskAiDrawer
+        isOpen={showAskAi}
+        onClose={() => setShowAskAi(false)}
+        context={{
+          role: 'admin',
+          userName: profile?.full_name || profile?.email,
+          businessName: 'Reward Mate Network',
+          stats: {
+            'Total Users': profiles.length,
+            'Active Campaigns': campaigns.filter((c) => c.status === 'active').length,
+            'Total Clicks': clicks.length,
+            'Total Conversions': conversions.length,
+          },
+          campaigns: campaigns
+            .filter((c) => c.status === 'active')
+            .map((c) => ({
+              name: c.name,
+              payout_type: c.payout_type,
+              payout_amount: Number(c.payout_amount || 0),
+              status: c.status,
+              landing_page_url: c.landing_page_url,
+            })),
+          links: affiliateLinks.slice(0, 8).map((l) => ({
+            code: l.code,
+            campaign_name: campaigns.find((c) => c.id === l.campaign_id)?.name,
+          })),
+        }}
+      />
     </div>
   );
 }
