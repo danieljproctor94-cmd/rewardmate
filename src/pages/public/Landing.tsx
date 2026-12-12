@@ -136,15 +136,6 @@ export default function Landing() {
     };
   }, []);
 
-  const fallbackBrands = [
-    { name: 'AMEX Australia', payout: '$150 CPA', category: 'Finance' },
-    { name: 'Origin Energy', payout: '$75 CPA', category: 'Utilities' },
-    { name: 'Aussie Retail', payout: '8% RevShare', category: 'E-Commerce' },
-    { name: 'Telco Direct', payout: '$60 CPA', category: 'Telecom' },
-    { name: 'Pacific Travel', payout: '6% RevShare', category: 'Travel' },
-    { name: 'CloudTech AU', payout: '$120 CPA', category: 'Software' },
-  ];
-
   const faqs = [
     {
       q: 'What is Reward Mate?',
@@ -264,10 +255,8 @@ export default function Landing() {
         {/* 1B. PLATFORM INTEGRATIONS STRIP (MadeFine style) */}
         <HeroIntegrationsStrip />
 
-        {/* 1C. FOUNDER INTRO SECTION (Daniel Proctor) */}
-        <FounderIntroSection />
-
         {/* 2. PARTNER BRANDS STRIP (SWD 6-column tile strip) */}
+        {brands.length > 0 && (
         <section id="brands" className="pt-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
@@ -287,65 +276,47 @@ export default function Landing() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-              {brands.length > 0
-                ? brands.slice(0, 6).map((b) => {
-                    const name = b.business_name || b.full_name || 'Partner Brand';
-                    const slug = slugify(name);
-                    return (
-                      <a
-                        key={b.id}
-                        href={`/affiliate-programs/${slug}`}
-                        className="group block text-center"
-                      >
-                        <div className="h-28 rounded-[6px] bg-white p-4 rm-card-shadow flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5">
-                          {b.avatar_url ? (
-                            <img
-                              src={b.avatar_url}
-                              alt={name}
-                              className="max-h-16 max-w-full object-contain rounded-[4px]"
-                            />
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <div className="h-9 w-9 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center font-bold text-sm">
-                                {name.charAt(0).toUpperCase()}
-                              </div>
-                              <span className="font-bold text-sm text-[#020202] truncate max-w-[100px]">
-                                {name}
-                              </span>
-                            </div>
-                          )}
+              {brands.slice(0, 6).map((b) => {
+                const name = b.business_name || b.full_name || 'Partner Brand';
+                const slug = slugify(name);
+                return (
+                  <a
+                    key={b.id}
+                    href={`/affiliate-programs/${slug}`}
+                    className="group block text-center"
+                  >
+                    <div className="h-28 rounded-[6px] bg-white p-4 rm-card-shadow flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5">
+                      {b.avatar_url ? (
+                        <img
+                          src={b.avatar_url}
+                          alt={name}
+                          className="max-h-16 max-w-full object-contain rounded-[4px]"
+                        />
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <div className="h-9 w-9 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center font-bold text-sm">
+                            {name.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="font-bold text-sm text-[#020202] truncate max-w-[100px]">
+                            {name}
+                          </span>
                         </div>
-                        <div className="mt-2.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          <Zap className="h-3.5 w-3.5 fill-current text-[#0052FF] shrink-0" />
-                          <span className="truncate">{name}</span>
-                        </div>
-                        <div className="text-xs text-[#3F3F3F] mt-0.5 truncate">
-                          {b.channels || 'Affiliate Program'}
-                        </div>
-                      </a>
-                    );
-                  })
-                : fallbackBrands.map((item) => (
-                    <a
-                      key={item.name}
-                      href={getAppUrl('/register?role=publisher')}
-                      className="group block text-center"
-                    >
-                      <div className="h-28 rounded-[6px] bg-white p-4 rm-card-shadow flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-0.5">
-                        <span className="font-extrabold text-base tracking-tight text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                          {item.name}
-                        </span>
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-[#020202] group-hover:text-[#0052FF] transition-colors">
-                        <Zap className="h-3.5 w-3.5 fill-current text-[#0052FF] shrink-0" />
-                        <span>{item.payout}</span>
-                      </div>
-                      <div className="text-xs text-[#3F3F3F] mt-0.5">{item.category}</div>
-                    </a>
-                  ))}
+                      )}
+                    </div>
+                    <div className="mt-2.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-[#020202] group-hover:text-[#0052FF] transition-colors">
+                      <Zap className="h-3.5 w-3.5 fill-current text-[#0052FF] shrink-0" />
+                      <span className="truncate">{name}</span>
+                    </div>
+                    <div className="text-xs text-[#3F3F3F] mt-0.5 truncate">
+                      {b.channels || 'Affiliate Program'}
+                    </div>
+                  </a>
+                );
+              })}
             </div>
           </div>
         </section>
+        )}
 
         {/* 3. UNIFIED VALUE PROPS CARD (SWD "Save with Student Wow Deals" style + duotone line-art SVGs) */}
         <section className="pt-14">
@@ -767,6 +738,9 @@ export default function Landing() {
             </div>
           </div>
         </section>
+
+        {/* 6B. FOUNDER INTRO SECTION (Daniel Proctor) */}
+        <FounderIntroSection />
 
         {/* 7. FAQ SECTION */}
         <section id="faq" className="pt-14 pb-16">

@@ -1,5 +1,11 @@
 export const APP_DOMAIN = 'app.rewardmate.com.au';
 export const LANDING_DOMAIN = 'rewardmate.com.au';
+export const CLICK_DOMAIN = 'click.rewardmate.com.au';
+
+export function isClickDomain(): boolean {
+    const cleanHostname = window.location.hostname.replace(/^www\./, '').toLowerCase();
+    return cleanHostname === CLICK_DOMAIN || cleanHostname.startsWith('click.');
+}
 
 export function isAppDomain(): boolean {
     const hostname = window.location.hostname;

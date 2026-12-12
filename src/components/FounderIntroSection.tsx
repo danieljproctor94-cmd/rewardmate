@@ -4,7 +4,7 @@ export function FounderIntroSection() {
   return (
     <section
       id="founder"
-      className="w-full bg-white py-16 sm:py-20 border-b border-slate-200/70"
+      className="w-full bg-white py-16 sm:py-20 mt-14 border-y border-slate-200/70"
     >
       <div className="max-w-7xl mx-auto px-6 sm:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center text-left">

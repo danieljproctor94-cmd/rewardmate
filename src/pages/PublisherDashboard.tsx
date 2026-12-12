@@ -9,7 +9,7 @@ import {
 import type { Campaign, AffiliateLink, Click, Conversion, ProgramApplication } from '../lib/mockDatabase';
 import { toast } from 'sonner';
 import { 
-  LogOut, DollarSign, Copy, 
+  LogOut, DollarSign, Copy, Landmark,
   FolderKanban, Users, Compass, Globe, BarChart3, Image as ImageIcon, Sliders,
   ChevronRight, ChevronLeft, Bell, Mail, HelpCircle, ArrowRight, Menu, X, Sparkles, Plus, Receipt
 } from 'lucide-react';
@@ -62,7 +62,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
   const [selectedCampaignForModal, setSelectedCampaignForModal] = useState<Campaign | null>(null);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [advertiserSearchText, setAdvertiserSearchText] = useState('');
-  const [advertiserViewMode, setAdvertiserViewMode] = useState<'list' | 'grid'>('list');
+  const [advertiserViewMode, setAdvertiserViewMode] = useState<'list' | 'grid'>('grid');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('All');
   const [selectedPayoutFilter, setSelectedPayoutFilter] = useState<'All' | 'cpa' | 'revshare'>('All');
   const [showFilterDropdown, setShowFilterDropdown] = useState(false);
@@ -1762,7 +1762,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                                             toast.loading('Generating tracking link...', { id: `gen-${camp.id}` });
                                             const newLink = await generateAffiliateLink(profile.id, camp.id);
                                             toast.success('Link generated and copied!', { id: `gen-${camp.id}` });
-                                            const trackingUrl = `${window.location.origin}/click/${newLink.code}`;
+                                            const trackingUrl = buildTrackingUrl(newLink.code);
                                             navigator.clipboard.writeText(trackingUrl);
                                             loadData();
                                           } catch (e: any) {
@@ -1853,7 +1853,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                                       toast.loading('Generating tracking link...', { id: `gen-${camp.id}` });
                                       const newLink = await generateAffiliateLink(profile.id, camp.id);
                                       toast.success('Link generated and copied!', { id: `gen-${camp.id}` });
-                                      const trackingUrl = `${window.location.origin}/click/${newLink.code}`;
+                                      const trackingUrl = buildTrackingUrl(newLink.code);
                                       navigator.clipboard.writeText(trackingUrl);
                                       loadData();
                                     } catch (e: any) {
@@ -2130,7 +2130,22 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Payout Destination</div>
                   {profile.payout_method === 'paypal' ? (
                     <div className="mt-1.5 flex items-center space-x-2.5">
-                      <div className="h-7 w-7 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center text-[10px] font-black">PP</div>
+                      <div className="h-8 w-8 rounded-full bg-[#003087]/8 border border-[#003087]/15 flex items-center justify-center shrink-0">
+                        <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" aria-label="PayPal">
+                          <path
+                            fill="#003087"
+                            d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944.901C5.026.382 5.474 0 5.998 0h7.46c2.57 0 4.578.543 5.69 1.81 1.01 1.15 1.304 2.42 1.012 4.287-.023.143-.047.288-.077.437-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106z"
+                          />
+                          <path
+                            fill="#009CDE"
+                            d="M19.839 6.534c-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106-.318 2.013a.56.56 0 0 0 .554.647h3.882c.46 0 .85-.334.922-.788l.038-.197.732-4.636.047-.256a.933.933 0 0 1 .922-.788h.58c3.76 0 6.705-1.528 7.565-5.946.36-1.847.174-3.388-.777-4.471a3.702 3.702 0 0 0-1.24-.381z"
+                          />
+                          <path
+                            fill="#012169"
+                            d="M18.672 6.135a8.18 8.18 0 0 0-.985-.217 12.1 12.1 0 0 0-1.92-.14H9.952a.929.929 0 0 0-.922.788l-1.24 7.861-.036.229a1.063 1.063 0 0 1 1.05-.9h2.19c4.298 0 7.664-1.747 8.647-6.797.029-.149.054-.294.077-.437a4.918 4.918 0 0 0-1.046-.387z"
+                          />
+                        </svg>
+                      </div>
                       <div>
                         <div className="text-xs font-bold text-slate-800">PayPal Wallet</div>
                         <div className="text-[10px] text-slate-500 font-medium">{profile.paypal_email}</div>
@@ -2138,7 +2153,9 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                     </div>
                   ) : profile.payout_method === 'bank' ? (
                     <div className="mt-1.5 flex items-center space-x-2.5">
-                      <div className="h-7 w-7 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center text-[10px] font-black">AU</div>
+                      <div className="h-8 w-8 rounded-full bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center shrink-0">
+                        <Landmark className="h-4 w-4" />
+                      </div>
                       <div>
                         <div className="text-xs font-bold text-slate-800">{profile.bank_name}</div>
                         <div className="text-[10px] text-slate-500 font-medium">BSB: {profile.bank_bsb} | Acc: {profile.bank_account_number}</div>
@@ -2642,14 +2659,29 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                       onClick={() => setSettingsPayoutMethod('paypal')}
                       className={`border p-4 rounded-2xl cursor-pointer text-center space-y-2 transition-all hover:border-slate-350 select-none ${
                         settingsPayoutMethod === 'paypal' 
-                          ? 'border-[#0052FF] bg-blue-50/20' 
+                          ? 'border-[#0052FF] bg-blue-50/30 ring-1 ring-[#0052FF]/20' 
                           : 'border-slate-200 bg-white'
                       }`}
                     >
-                      <div className={`h-8 w-8 rounded-full flex items-center justify-center mx-auto text-xs font-extrabold ${
-                        settingsPayoutMethod === 'paypal' ? 'bg-[#0052FF] text-white' : 'bg-slate-150 text-slate-500'
+                      <div className={`h-10 w-10 rounded-full flex items-center justify-center mx-auto border transition-colors ${
+                        settingsPayoutMethod === 'paypal'
+                          ? 'bg-white border-[#0052FF]/30 shadow-xs'
+                          : 'bg-slate-50 border-slate-200/80'
                       }`}>
-                        PP
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-label="PayPal Logo">
+                          <path
+                            fill="#003087"
+                            d="M7.076 21.337H2.47a.641.641 0 0 1-.633-.74L4.944.901C5.026.382 5.474 0 5.998 0h7.46c2.57 0 4.578.543 5.69 1.81 1.01 1.15 1.304 2.42 1.012 4.287-.023.143-.047.288-.077.437-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106z"
+                          />
+                          <path
+                            fill="#009CDE"
+                            d="M19.839 6.534c-.983 5.05-4.349 6.797-8.647 6.797h-2.19c-.524 0-.968.382-1.05.9l-1.12 7.106-.318 2.013a.56.56 0 0 0 .554.647h3.882c.46 0 .85-.334.922-.788l.038-.197.732-4.636.047-.256a.933.933 0 0 1 .922-.788h.58c3.76 0 6.705-1.528 7.565-5.946.36-1.847.174-3.388-.777-4.471a3.702 3.702 0 0 0-1.24-.381z"
+                          />
+                          <path
+                            fill="#012169"
+                            d="M18.672 6.135a8.18 8.18 0 0 0-.985-.217 12.1 12.1 0 0 0-1.92-.14H9.952a.929.929 0 0 0-.922.788l-1.24 7.861-.036.229a1.063 1.063 0 0 1 1.05-.9h2.19c4.298 0 7.664-1.747 8.647-6.797.029-.149.054-.294.077-.437a4.918 4.918 0 0 0-1.046-.387z"
+                          />
+                        </svg>
                       </div>
                       <div className="text-xs font-extrabold text-slate-800">PayPal</div>
                       <div className="text-[9px] text-slate-400 font-semibold leading-tight">Instant digital transfers.</div>
@@ -2660,14 +2692,16 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                       onClick={() => setSettingsPayoutMethod('bank')}
                       className={`border p-4 rounded-2xl cursor-pointer text-center space-y-2 transition-all hover:border-slate-350 select-none ${
                         settingsPayoutMethod === 'bank' 
-                          ? 'border-[#0052FF] bg-blue-50/20' 
+                          ? 'border-[#0052FF] bg-blue-50/30 ring-1 ring-[#0052FF]/20' 
                           : 'border-slate-200 bg-white'
                       }`}
                     >
-                      <div className={`h-8 w-8 rounded-full flex items-center justify-center mx-auto text-xs font-extrabold ${
-                        settingsPayoutMethod === 'bank' ? 'bg-[#0052FF] text-white' : 'bg-slate-150 text-slate-500'
+                      <div className={`h-10 w-10 rounded-full flex items-center justify-center mx-auto transition-colors ${
+                        settingsPayoutMethod === 'bank'
+                          ? 'bg-[#0052FF] text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600'
                       }`}>
-                        AU
+                        <Landmark className="h-5 w-5" />
                       </div>
                       <div className="text-xs font-extrabold text-slate-800">AU Bank Transfer</div>
                       <div className="text-[9px] text-slate-400 font-semibold leading-tight">Direct bank wire transfers.</div>
@@ -2879,7 +2913,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                               toast.loading('Generating tracking link...', { id: `gen-modal-${selectedCampaignForModal.id}` });
                               const newLink = await generateAffiliateLink(profile.id, selectedCampaignForModal.id);
                               toast.success('Link generated and copied!', { id: `gen-modal-${selectedCampaignForModal.id}` });
-                              const trackingUrl = `${window.location.origin}/click/${newLink.code}`;
+                              const trackingUrl = buildTrackingUrl(newLink.code);
                               navigator.clipboard.writeText(trackingUrl);
                               loadData();
                             } catch (e: any) {

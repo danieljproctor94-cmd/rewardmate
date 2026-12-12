@@ -101,14 +101,19 @@ export function getPublicTrackingOrigin(): string {
   if (host === 'localhost' || host === '127.0.0.1') {
     return window.location.origin;
   }
-  return 'https://www.rewardmate.com.au';
+  return 'https://click.rewardmate.com.au';
 }
 
 export function buildTrackingUrl(
   code: string,
   opts?: { sub1?: string; sub2?: string; deepUrl?: string }
 ): string {
-  const base = `${getPublicTrackingOrigin()}/click/${encodeURIComponent(code)}`;
+  const host = window.location.hostname;
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  const origin = getPublicTrackingOrigin();
+  const base = isLocal
+    ? `${origin}/click/${encodeURIComponent(code)}`
+    : `${origin}/r/${encodeURIComponent(code)}`;
   const params = new URLSearchParams();
   if (opts?.sub1?.trim()) params.set('sub1', opts.sub1.trim());
   if (opts?.sub2?.trim()) params.set('sub2', opts.sub2.trim());

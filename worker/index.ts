@@ -175,18 +175,74 @@ function renderPixelScript(origin: string): string {
 `;
 }
 
+const RESERVED_CLICK_PATHS = new Set([
+  'api',
+  'postback',
+  'rm-pixel.js',
+  'health',
+  'robots.txt',
+  'favicon.ico',
+  'assets',
+]);
+
+async function parsePostBody(request: Request): Promise<Record<string, unknown>> {
+  const contentType = (request.headers.get('content-type') || '').toLowerCase();
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    const raw = await request.text().catch(() => '');
+    const params = new URLSearchParams(raw);
+    const out: Record<string, string> = {};
+    params.forEach((v, k) => {
+      out[k] = v;
+    });
+    return out;
+  }
+  return request.json().catch(() => ({})) as Promise<Record<string, unknown>>;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const { pathname } = url;
+    const { pathname, hostname } = url;
+    const isClickHost = hostname === 'click.rewardmate.com.au' || hostname.startsWith('click.');
 
-    if (request.method === 'OPTIONS' && (pathname.startsWith('/api/') || pathname.startsWith('/r/') || pathname.startsWith('/click/'))) {
+    if (
+      request.method === 'OPTIONS' &&
+      (isClickHost || pathname.startsWith('/api/') || pathname.startsWith('/r/') || pathname.startsWith('/click/'))
+    ) {
       return new Response('ok', { headers: CORS_HEADERS });
+    }
+
+    // 0. Healthcheck & Click-Host Housekeeping
+    if (pathname === '/health') {
+      return Response.json(
+        {
+          ok: true,
+          service: 'rewardmate-tracker',
+          host: hostname,
+          click_subdomain: isClickHost,
+          timestamp: new Date().toISOString(),
+        },
+        { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    if (isClickHost && pathname === '/robots.txt') {
+      return new Response('User-agent: *\nDisallow: /\n', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' },
+      });
+    }
+
+    if (isClickHost && (pathname === '/' || pathname === '')) {
+      return Response.redirect('https://rewardmate.com.au', 302);
     }
 
     // 1. First-Party Attribution JS Pixel: /rm-pixel.js
     if (pathname === '/rm-pixel.js') {
-      return new Response(renderPixelScript(url.origin), {
+      const pixelOrigin = hostname.endsWith('rewardmate.com.au')
+        ? 'https://click.rewardmate.com.au'
+        : url.origin;
+      return new Response(renderPixelScript(pixelOrigin), {
         status: 200,
         headers: {
           'Content-Type': 'application/javascript; charset=utf-8',
@@ -196,71 +252,12 @@ export default {
       });
     }
 
-    // 2. Edge Click Tracker & 302 Redirect: /r/:code or /click/:code
-    const clickMatch = pathname.match(/^\/(?:r|click)\/([^/]+)\/?$/);
-    if (clickMatch && request.method === 'GET') {
-      const code = decodeURIComponent(clickMatch[1]);
-      const sub1 = url.searchParams.get('sub1');
-      const sub2 = url.searchParams.get('sub2');
-      const deepUrl = url.searchParams.get('url');
-      const mode = url.searchParams.get('mode');
-      const ua = request.headers.get('user-agent') || 'unknown';
-      const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-      const country = request.headers.get('cf-ipcountry') || 'AU';
-      const referrer = request.headers.get('referer') || 'Direct';
-
-      const { data } = await callSupabaseRpc(env, 'record_affiliate_click', {
-        p_code: code,
-        p_sub_id: sub1,
-        p_sub_id_2: sub2,
-        p_destination_url: deepUrl,
-        p_ip_address: ip,
-        p_user_agent: ua,
-        p_referrer: referrer,
-        p_country: country,
-        p_device_type: detectDevice(ua),
-      });
-
-      if (!data?.ok) {
-        if (mode === 'json') {
-          return Response.json({ ok: false, error: data?.error || 'Tracking link not found' }, { status: 404, headers: CORS_HEADERS });
-        }
-        return Response.redirect('https://www.rewardmate.com.au', 302);
-      }
-
-      const redirectUrl = buildDestinationUrl(
-        data.landing_page_url,
-        deepUrl,
-        data.allow_deeplinks !== false,
-        data.click_id,
-        data.code,
-        sub1
-      );
-      const maxAge = Number(data.cookie_window_days || 30) * 86400;
-      const cookieHeader = `rm_click_id=${data.click_id}; Max-Age=${maxAge}; Path=/; SameSite=Lax; Secure`;
-
-      if (mode === 'json') {
-        return Response.json(
-          { ok: true, click_id: data.click_id, redirect_url: redirectUrl, campaign_name: data.campaign_name },
-          { status: 200, headers: { ...CORS_HEADERS, 'Set-Cookie': cookieHeader } }
-        );
-      }
-
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: redirectUrl,
-          'Set-Cookie': cookieHeader,
-          'Cache-Control': 'no-store, no-cache, must-revalidate',
-        },
-      });
-    }
-
-    // 3. S2S & Pixel Conversion Postback Endpoint: GET or POST /api/postback
-    if (pathname === '/api/postback' && (request.method === 'GET' || request.method === 'POST')) {
+    // 2. S2S & Pixel Conversion Postback Endpoint: GET or POST /api/postback (or /postback on click host)
+    const isPostbackPath = pathname === '/api/postback' || (isClickHost && pathname === '/postback');
+    if (isPostbackPath && (request.method === 'GET' || request.method === 'POST')) {
       let body: Record<string, any> = {};
       if (request.method === 'POST') {
-        body = await request.json().catch(() => ({}));
+        body = await parsePostBody(request);
       }
 
       const pick = (keys: string[]): string | null => {
@@ -297,10 +294,127 @@ export default {
       });
 
       const httpStatus = data?.ok ? 200 : Number(data?.status_code || 400);
+      console.log(
+        JSON.stringify({
+          event: 'postback_processed',
+          host: hostname,
+          ok: Boolean(data?.ok),
+          duplicate: Boolean(data?.duplicate),
+          httpStatus,
+          attributionMethod,
+        })
+      );
       return Response.json(data, { status: httpStatus, headers: CORS_HEADERS });
     }
 
-    // 4. Static SPA Assets fallback
+    // 3. Edge Click Tracker & 302 Redirect:
+    //    - /r/:code or /click/:code on any host
+    //    - /:code directly on click.rewardmate.com.au
+    const prefixedClickMatch = pathname.match(/^\/(?:r|click)\/([^/]+)\/?$/);
+    const bareClickMatch =
+      !prefixedClickMatch && isClickHost ? pathname.match(/^\/([^/]+)\/?$/) : null;
+    const rawCode =
+      prefixedClickMatch?.[1] ||
+      (bareClickMatch && !RESERVED_CLICK_PATHS.has(bareClickMatch[1].toLowerCase())
+        ? bareClickMatch[1]
+        : null);
+
+    if (rawCode && request.method === 'HEAD') {
+      return new Response(null, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    if (rawCode && request.method === 'GET') {
+      const code = decodeURIComponent(rawCode);
+      const sub1 = url.searchParams.get('sub1');
+      const sub2 = url.searchParams.get('sub2');
+      const deepUrl = url.searchParams.get('url');
+      const mode = url.searchParams.get('mode');
+      const ua = request.headers.get('user-agent') || 'unknown';
+      const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+      const country = request.headers.get('cf-ipcountry') || 'AU';
+      const referrer = request.headers.get('referer') || 'Direct';
+
+      const { data } = await callSupabaseRpc(env, 'record_affiliate_click', {
+        p_code: code,
+        p_sub_id: sub1,
+        p_sub_id_2: sub2,
+        p_destination_url: deepUrl,
+        p_ip_address: ip,
+        p_user_agent: ua,
+        p_referrer: referrer,
+        p_country: country,
+        p_device_type: detectDevice(ua),
+      });
+
+      if (!data?.ok) {
+        console.log(
+          JSON.stringify({
+            event: 'click_rejected',
+            host: hostname,
+            code,
+            error: data?.error || 'Tracking link not found',
+          })
+        );
+        if (mode === 'json') {
+          return Response.json(
+            { ok: false, error: data?.error || 'Tracking link not found' },
+            { status: 404, headers: CORS_HEADERS }
+          );
+        }
+        return Response.redirect('https://rewardmate.com.au', 302);
+      }
+
+      const redirectUrl = buildDestinationUrl(
+        data.landing_page_url,
+        deepUrl,
+        data.allow_deeplinks !== false,
+        data.click_id,
+        data.code,
+        sub1
+      );
+      const maxAge = Number(data.cookie_window_days || 30) * 86400;
+      const domainAttr = hostname.endsWith('rewardmate.com.au') ? '; Domain=.rewardmate.com.au' : '';
+      const cookieHeader = `rm_click_id=${data.click_id}; Max-Age=${maxAge}; Path=/${domainAttr}; SameSite=Lax; Secure`;
+
+      console.log(
+        JSON.stringify({
+          event: 'click_tracked',
+          host: hostname,
+          code: data.code,
+          click_id: data.click_id,
+          country,
+          sub1: sub1 || null,
+        })
+      );
+
+      if (mode === 'json') {
+        return Response.json(
+          {
+            ok: true,
+            click_id: data.click_id,
+            redirect_url: redirectUrl,
+            campaign_name: data.campaign_name,
+          },
+          { status: 200, headers: { ...CORS_HEADERS, 'Set-Cookie': cookieHeader } }
+        );
+      }
+
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: redirectUrl,
+          'Set-Cookie': cookieHeader,
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      });
+    }
+
+    // Any unknown path on click.rewardmate.com.au should redirect cleanly to the main site
+    if (isClickHost) {
+      return Response.redirect('https://rewardmate.com.au', 302);
+    }
+
+    // 4. Static SPA Assets fallback (rewardmate.com.au / app.rewardmate.com.au)
     return env.ASSETS.fetch(request);
   },
 };
