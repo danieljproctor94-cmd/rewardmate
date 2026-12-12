@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -31,9 +30,9 @@
 
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 3px);
 
-  --font-sans: 'Outfit', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 @variant dark (&:where(.dark, .dark *));
@@ -41,66 +40,83 @@
 @layer base {
   :root {
     color-scheme: light;
-    --background: #ffffff;
-    --foreground: #1e293b;
+
+    /* RewardMate Brand Palette (mapped to Student Wow Deals design architecture) */
+    --rm-accent: #0052ff;
+    --rm-accent-dark: #003ecc;
+    --rm-accent-deep: #002699;
+    --rm-accent-sky: #38bdf8;
+    --rm-emerald: #10b981;
+
+    /* Student Wow Deals Surface & Ink Tokens */
+    --surface-page: #fafafa;
+    --surface-wrap: #f4f4f4;
+    --surface-card: #ffffff;
+    --ink-heading: #020202;
+    --ink-body: #181818;
+    --ink-muted: #3f3f3f;
+
+    /* Semantic Tokens */
+    --background: #fafafa;
+    --foreground: #181818;
 
     --card: #ffffff;
-    --card-foreground: #1e293b;
+    --card-foreground: #181818;
 
     --popover: #ffffff;
-    --popover-foreground: #1e293b;
+    --popover-foreground: #181818;
 
-    --primary: #10b981; /* Emerald Green */
+    --primary: #0052ff;
     --primary-foreground: #ffffff;
 
-    --secondary: #f1f5f9;
-    --secondary-foreground: #0f172a;
+    --secondary: #f4f4f4;
+    --secondary-foreground: #020202;
 
-    --muted: #f1f5f9;
-    --muted-foreground: #64748b;
+    --muted: #f4f4f4;
+    --muted-foreground: #3f3f3f;
 
-    --accent: #f1f5f9;
-    --accent-foreground: #0f172a;
+    --accent: #0052ff;
+    --accent-foreground: #ffffff;
 
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
 
-    --border: #e2e8f0;
-    --input: #e2e8f0;
-    --ring: #10b981;
+    --border: rgba(162, 162, 162, 0.3);
+    --input: rgba(162, 162, 162, 0.35);
+    --ring: #0052ff;
 
-    --radius: 1rem;
+    --radius: 9px;
   }
 
   .dark {
     color-scheme: dark;
-    --background: #0d0f17; /* Dark Deep Slate */
+    --background: #0b1020;
     --foreground: #f8fafc;
 
-    --card: #151926; /* Dark Card Slate */
+    --card: #131a2e;
     --card-foreground: #f8fafc;
 
-    --popover: #151926;
+    --popover: #131a2e;
     --popover-foreground: #f8fafc;
 
-    --primary: #10b981;
+    --primary: #0052ff;
     --primary-foreground: #ffffff;
 
-    --secondary: #1e2538;
+    --secondary: #1b2440;
     --secondary-foreground: #f8fafc;
 
-    --muted: #1e2538;
+    --muted: #1b2440;
     --muted-foreground: #94a3b8;
 
-    --accent: #10b981;
+    --accent: #0052ff;
     --accent-foreground: #ffffff;
 
     --destructive: #7f1d1d;
     --destructive-foreground: #f8fafc;
 
-    --border: #222738;
-    --input: #222738;
-    --ring: #10b981;
+    --border: #243052;
+    --input: #243052;
+    --ring: #38bdf8;
   }
 }
 
@@ -109,16 +125,19 @@
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground font-sans antialiased;
-    margin: 0;
-  }
-
-  /* Custom Scrollbars */
   html {
-    scrollbar-color: rgba(0, 82, 255, 0.4) transparent;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    scrollbar-color: rgba(0, 82, 255, 0.38) transparent;
     scrollbar-width: thin;
   }
+
+  body {
+    @apply bg-[#FAFAFA] text-[#181818] font-sans antialiased;
+    margin: 0;
+    line-height: 1.5;
+  }
+
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -127,55 +146,72 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 82, 255, 0.4);
+    background-color: rgba(0, 82, 255, 0.35);
     border-radius: 5px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(0, 82, 255, 0.7);
+    background-color: rgba(0, 82, 255, 0.65);
   }
 }
 
 @layer components {
-  .premium-glass-panel {
-    @apply bg-card/75 backdrop-blur-xl border border-white/[0.05] rounded-2xl shadow-xl transition-all duration-300;
+  /* Signature Student Wow Deals Elevation & Surface Classes (RewardMate themed) */
+  .rm-hero-shadow {
+    box-shadow: 0 1px 10px rgba(0, 0, 0, 0.2);
   }
+
+  .rm-card-shadow {
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.14);
+  }
+
+  .rm-subbar-shadow {
+    box-shadow: inset 0 8px 12px -8px rgba(0, 0, 0, 0.22);
+  }
+
+  .rm-banner-pattern {
+    background-image:
+      radial-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px),
+      radial-gradient(rgba(56, 189, 248, 0.22) 1.5px, transparent 1.5px);
+    background-position: 0 0, 14px 14px;
+    background-size: 28px 28px;
+  }
+
+  .rm-chip {
+    @apply inline-flex items-center gap-2 rounded-[10px] border border-[#A2A2A2]/30 bg-white px-4 py-2.5 text-sm font-medium text-[#020202] shadow-2xs transition-all duration-150 hover:border-[#0052FF]/45 hover:text-[#0052FF];
+  }
+
+  .rm-btn-primary {
+    @apply inline-flex items-center justify-center rounded-full bg-[#0052FF] text-white font-medium transition-colors hover:bg-[#003ECC] cursor-pointer;
+  }
+
+  .rm-btn-outline {
+    @apply inline-flex items-center justify-center rounded-full border-2 border-[#0052FF] text-[#0052FF] font-medium transition-colors hover:bg-[#0052FF] hover:text-white cursor-pointer;
+  }
+
+  .premium-glass-panel {
+    @apply bg-white border border-[#A2A2A2]/25 rounded-[9px] transition-all duration-200;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.14);
+  }
+
   .premium-glow-panel {
-    @apply relative overflow-hidden bg-card/90 backdrop-blur-xl border border-primary/20 rounded-2xl shadow-[0_8px_32px_rgba(16,185,129,0.1)] transition-all duration-300;
+    @apply relative overflow-hidden bg-white border border-[#0052FF]/25 rounded-[9px] transition-all duration-200;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.14);
   }
 }
 
 @layer utilities {
-  .glow-mesh-bg {
-    position: relative;
-    background-color: var(--background);
-  }
-  
-  .dark .glow-mesh-bg::before {
-    content: "";
-    position: fixed;
-    top: -50vh;
-    left: -30vw;
-    width: 120vw;
-    height: 120vh;
-    background: radial-gradient(50% 50% at 50% 50%, rgba(16, 185, 129, 0.12) 0%, transparent 100%);
-    z-index: 0;
-    pointer-events: none;
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: 1px 420px;
   }
 
-  .dark .glow-mesh-bg::after {
-    content: "";
-    position: fixed;
-    bottom: -50vh;
-    right: -30vw;
-    width: 120vw;
-    height: 120vh;
-    background: radial-gradient(50% 50% at 50% 50%, rgba(37, 99, 235, 0.1) 0%, transparent 100%);
-    z-index: 0;
-    pointer-events: none;
+  .glow-mesh-bg {
+    position: relative;
+    background-color: var(--surface-page);
   }
 }
 
-/* Hide scrollbars class */
+/* Hide scrollbars utility */
 .no-scrollbar::-webkit-scrollbar {
   display: none !important;
 }

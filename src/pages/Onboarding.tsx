@@ -110,47 +110,47 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
 
   if (submitted || profile?.approval_status === 'pending') {
     return (
-      <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col justify-center items-center p-6 font-sans">
-        <div className="bg-white border border-slate-100 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-xl text-left">
-          <div className="h-16 w-16 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-500 mx-auto border border-amber-100">
+      <div className="min-h-screen bg-[#FAFAFA] text-[#181818] flex flex-col justify-center items-center p-6 font-sans">
+        <div className="bg-white rounded-[9px] rm-hero-shadow p-8 max-w-md w-full space-y-6">
+          <div className="h-16 w-16 bg-amber-50 rounded-full flex items-center justify-center text-amber-500 mx-auto border border-amber-200">
             <AlertCircle className="h-8 w-8 animate-pulse" />
           </div>
 
           <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-extrabold text-slate-900 leading-tight">
+            <h1 className="text-[22px] font-extrabold text-[#020202] leading-tight">
               Application Pending Review
             </h1>
-            <p className="text-xs text-slate-550 leading-relaxed font-sans font-medium">
+            <p className="text-sm text-[#3F3F3F] leading-relaxed">
               Your account is pending. Please allow 24-48 hours for our team to review the application.
             </p>
           </div>
 
-          <div className="border border-slate-100 bg-slate-50/50 rounded-2xl p-4 space-y-3 text-xs font-semibold text-slate-600">
-            <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
-              <span className="text-slate-400">{isBrand ? 'Brand Name' : 'Business Name'}</span>
-              <span className="text-slate-800 font-bold">{profile?.business_name || businessName || 'Reward Partner'}</span>
+          <div className="border border-[#A2A2A2]/25 bg-[#FAFAFA] rounded-[8px] p-4 space-y-2.5 text-xs font-medium text-[#3F3F3F]">
+            <div className="flex justify-between items-center py-1.5 border-b border-slate-200/70">
+              <span>{isBrand ? 'Brand Name' : 'Business Name'}</span>
+              <span className="text-[#020202] font-semibold">{profile?.business_name || businessName || 'Reward Partner'}</span>
             </div>
-            <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
-              <span className="text-slate-400">Website URL</span>
+            <div className="flex justify-between items-center py-1.5 border-b border-slate-200/70">
+              <span>Website URL</span>
               <span className="text-[#0052FF] underline truncate max-w-[200px]">{profile?.website || website || 'Check Submitted Details'}</span>
             </div>
-            <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
-              <span className="text-slate-400">{isBrand ? 'Industry Category' : 'Marketing Channels'}</span>
-              <span className="text-slate-800 font-bold">{profile?.channels || channels || 'Retail'}</span>
+            <div className="flex justify-between items-center py-1.5 border-b border-slate-200/70">
+              <span>{isBrand ? 'Industry Category' : 'Marketing Channels'}</span>
+              <span className="text-[#020202] font-semibold">{profile?.channels || channels || 'Retail'}</span>
             </div>
             <div className="flex justify-between items-center py-1.5">
-              <span className="text-slate-400">{isBrand ? 'Est. Monthly Budget' : 'Monthly Traffic'}</span>
-              <span className="text-slate-800 font-bold">{profile?.traffic || traffic || '$5,000'}</span>
+              <span>{isBrand ? 'Est. Monthly Budget' : 'Monthly Traffic'}</span>
+              <span className="text-[#020202] font-semibold">{profile?.traffic || traffic || '$5,000'}</span>
             </div>
           </div>
 
-          <div className="space-y-3 pt-2 text-center">
-            <p className="text-[10px] text-slate-400 font-bold">
+          <div className="space-y-3 pt-1 text-center">
+            <p className="text-xs text-[#3F3F3F]">
               You will receive full portal dashboard access once your {isBrand ? 'brand' : 'profile'} is approved.
             </p>
             <button
               onClick={signOut}
-              className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold h-11 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full rm-btn-outline h-11 text-sm gap-2"
             >
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
@@ -161,17 +161,17 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col justify-center items-center p-6 font-sans">
-      <div className="bg-white border border-slate-100 rounded-3xl p-8 max-w-lg w-full space-y-6 shadow-xl text-left">
-        <div className="flex items-center space-x-3 pb-2 border-b border-slate-100">
-          <div className="h-10 w-10 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-center text-[#0052FF]">
+    <div className="min-h-screen bg-[#FAFAFA] text-[#181818] flex flex-col justify-center items-center p-6 font-sans">
+      <div className="bg-white rounded-[9px] rm-hero-shadow p-8 max-w-lg w-full space-y-6 text-left">
+        <div className="flex items-center space-x-3 pb-4 border-b border-slate-100">
+          <div className="h-11 w-11 bg-[#0052FF]/[0.08] rounded-[10px] flex items-center justify-center text-[#0052FF] shrink-0">
             <ClipboardList className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-sm sm:text-base font-extrabold text-slate-900 leading-none mb-1">
+            <h1 className="text-lg font-extrabold text-[#020202] leading-tight">
               {profile?.approval_status === 'approved' ? 'Complete Your Account Setup' : isBrand ? 'Brand Onboarding' : 'Publisher Onboarding'}
             </h1>
-            <p className="text-[11px] text-slate-500 font-medium">
+            <p className="text-xs text-[#3F3F3F] mt-0.5">
               {profile?.approval_status === 'approved' 
                 ? 'Your application is approved! Please complete these final setup details to access your dashboard.' 
                 : isBrand ? 'Provide brand details to apply for advertiser network membership.' : 'Provide details to apply for active network membership.'}
@@ -179,9 +179,9 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs font-semibold text-slate-500">
+        <form onSubmit={handleSubmit} className="space-y-4 text-sm text-[#3F3F3F]">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <label className="text-xs font-semibold text-[#3F3F3F]">
               {isBrand ? 'Company or Brand Name' : 'Business or Brand Name'}
             </label>
             <input
@@ -189,66 +189,66 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
               placeholder={isBrand ? "e.g. Mattel Shop" : "e.g. Woolworths Deals Blog"}
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-850 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all font-sans"
+              className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-              <Globe className="h-3.5 w-3.5 text-slate-400" /> {isBrand ? 'Website or Online Store URL' : 'Website or Social Media URL'}
+            <label className="text-xs font-semibold text-[#3F3F3F] flex items-center gap-1.5">
+              <Globe className="h-3.5 w-3.5 text-[#0052FF]" /> {isBrand ? 'Website or Online Store URL' : 'Website or Social Media URL'}
             </label>
             <input
               type="url"
               placeholder={isBrand ? "https://shop.mattel.com" : "https://www.yourdomain.com.au"}
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-850 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all font-sans"
+              className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <Radio className="h-3.5 w-3.5 text-slate-400" /> {isBrand ? 'Primary Industry Category' : 'Primary Marketing Channel'}
+              <label className="text-xs font-semibold text-[#3F3F3F] flex items-center gap-1.5">
+                <Radio className="h-3.5 w-3.5 text-[#0052FF]" /> {isBrand ? 'Primary Industry Category' : 'Primary Marketing Channel'}
               </label>
               {isBrand ? (
                 <select
                   value={channels}
                   onChange={(e) => setChannels(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-850 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer font-sans"
+                  className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer"
                 >
-                  <option>Retail & E-commerce</option>
-                  <option>Finance & Insurance</option>
-                  <option>Travel & Tourism</option>
-                  <option>Health & Beauty</option>
-                  <option>Technology & Services</option>
+                  <option>Retail &amp; E-commerce</option>
+                  <option>Finance &amp; Insurance</option>
+                  <option>Travel &amp; Tourism</option>
+                  <option>Health &amp; Beauty</option>
+                  <option>Technology &amp; Services</option>
                 </select>
               ) : (
                 <select
                   value={channels}
                   onChange={(e) => setChannels(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-850 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer font-sans"
+                  className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer"
                 >
                   <option>Social Media</option>
                   <option>Content Blog</option>
                   <option>Email Marketing</option>
-                  <option>Cashback & Loyalty</option>
-                  <option>Coupon & Deals Site</option>
+                  <option>Cashback &amp; Loyalty</option>
+                  <option>Coupon &amp; Deals Site</option>
                 </select>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                <BarChart3 className="h-3.5 w-3.5 text-slate-400" /> {isBrand ? 'Est. Monthly Ad Budget' : 'Est. Monthly Traffic'}
+              <label className="text-xs font-semibold text-[#3F3F3F] flex items-center gap-1.5">
+                <BarChart3 className="h-3.5 w-3.5 text-[#0052FF]" /> {isBrand ? 'Est. Monthly Ad Budget' : 'Est. Monthly Traffic'}
               </label>
               {isBrand ? (
                 <select
                   value={traffic}
                   onChange={(e) => setTraffic(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-850 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer font-sans"
+                  className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer"
                 >
                   <option>Under $5,000</option>
                   <option>$5,000 - $25,000</option>
@@ -259,7 +259,7 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
                 <select
                   value={traffic}
                   onChange={(e) => setTraffic(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-850 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer font-sans"
+                  className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all cursor-pointer"
                 >
                   <option>Under 10,000 views</option>
                   <option>10,000 - 50,000 views</option>
@@ -274,24 +274,27 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#0052FF] text-white font-bold h-12 rounded-xl text-sm flex items-center justify-center hover:bg-blue-650 disabled:opacity-50 transition-all cursor-pointer shadow-sm shadow-blue-500/10"
+              className="w-full rm-btn-primary h-12 text-[15px] disabled:opacity-50 gap-2"
             >
               {loading ? (
                 <div className="h-5 w-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
               ) : (
-                <span className="flex items-center gap-1.5 font-sans"><FileCheck className="h-4 w-4" /> Apply Now</span>
+                <>
+                  <FileCheck className="h-4 w-4" />
+                  <span>Apply Now</span>
+                </>
               )}
             </button>
           </div>
         </form>
 
-        <div className="border-t border-slate-100 pt-4 flex justify-between items-center text-[10px] font-bold text-slate-400">
+        <div className="border-t border-slate-100 pt-4 flex justify-between items-center text-xs font-medium text-[#3F3F3F]">
           <span>{isBrand ? 'Company Details Secure' : 'ABN Required for Payouts'}</span>
           <button 
             onClick={signOut}
-            className="text-rose-500 hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
           >
-            Cancel & Logout
+            Cancel &amp; Logout
           </button>
         </div>
       </div>

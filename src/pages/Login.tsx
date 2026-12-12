@@ -91,74 +91,70 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen w-full grid lg:grid-cols-2 text-slate-800 font-sans selection:bg-blue-500/20 bg-white overflow-x-hidden relative">
+    <div className="min-h-screen lg:h-screen w-full grid lg:grid-cols-2 text-[#181818] font-sans selection:bg-[#0052FF]/15 bg-[#FAFAFA] overflow-x-hidden relative">
       
       {/* Mobile Go Back Button */}
       <div className="absolute top-6 left-6 lg:hidden z-20">
         <a 
           href={getLandingUrl('/')} 
-          className="flex items-center space-x-1.5 px-3.5 py-2 rounded-full bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors shadow-sm"
+          className="flex items-center space-x-1.5 px-4 py-2 rounded-full bg-white border border-[#A2A2A2]/30 text-xs font-medium text-[#181818] hover:border-[#0052FF] hover:text-[#0052FF] transition-colors shadow-2xs"
         >
           <span>←</span>
           <span>Go Back</span>
         </a>
       </div>
 
-      {/* Left panel: Info/Branding (Premium dark blue hero-matched panel) */}
-      <div className="hidden lg:flex flex-col justify-between p-12 bg-[#070913] border-r border-white/5 relative overflow-hidden text-white">
-        
-        {/* Decorative glows */}
-        <div className="absolute top-[20%] right-[-10%] w-[450px] h-[450px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-20 blur-[90px] pointer-events-none" />
-        <div className="absolute bottom-[10%] left-[-15%] w-[350px] h-[350px] rounded-full bg-[radial-gradient(circle,#002699_0%,transparent_70%)] opacity-25 blur-[85px] pointer-events-none" />
-        
-        {/* Soft Background Grid Overlay */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
-
+      {/* Left panel: Info/Branding (SWD solid brand panel in RewardMate #0052FF) */}
+      <div className="hidden lg:flex flex-col justify-between p-12 bg-[#0052FF] rm-banner-pattern relative overflow-hidden text-white">
         <a href={getLandingUrl('/')} className="flex items-center space-x-3 cursor-pointer relative z-10">
           <RewardMateLogo variant="light" imgClassName="h-7 sm:h-8 w-auto object-contain" tmClassName="text-[9px] sm:text-[10px]" />
         </a>
 
         <div className="relative z-10 space-y-6 max-w-lg">
-          <h2 className="text-4xl md:text-5xl font-extrabold leading-tight text-white">
-            Australia's Independent <span className="bg-gradient-to-r from-[#38bdf8] via-[#0052FF] to-[#3b82f6] bg-clip-text text-transparent">Performance Network.</span>
+          <span className="inline-flex items-center rounded-full bg-white/15 border border-white/25 px-3.5 py-1 text-xs font-semibold text-white">
+            Australia &amp; APAC Affiliate Network
+          </span>
+          <h2 className="text-4xl md:text-[42px] font-extrabold leading-[1.18] tracking-tight text-white">
+            Australia&apos;s Independent{' '}
+            <span className="text-[#38BDF8]">Performance Network.</span>
           </h2>
-          <p className="text-slate-400 text-base leading-relaxed">
+          <p className="text-white/90 text-[15px] leading-[24px]">
             Acquire high-intent customers on a risk-free cost-per-acquisition basis, or generate premium revenues from your digital content.
           </p>
-          <div className="space-y-4 pt-4">
-            <div className="flex items-center space-x-3 text-sm text-slate-300">
-              <div className="h-6 w-6 rounded-full bg-[#0052FF]/20 border border-[#0052FF]/30 flex items-center justify-center font-bold text-[#38bdf8] text-xs">✓</div>
+          <div className="space-y-3.5 pt-2">
+            <div className="flex items-center space-x-3 text-[15px] text-white/95">
+              <div className="h-6 w-6 rounded-full bg-white/20 border border-white/30 flex items-center justify-center font-bold text-[#38BDF8] text-xs shrink-0">✓</div>
               <span>Pay strictly for tracked sales/leads (Advertisers)</span>
             </div>
-            <div className="flex items-center space-x-3 text-sm text-slate-300">
-              <div className="h-6 w-6 rounded-full bg-[#0052FF]/20 border border-[#0052FF]/30 flex items-center justify-center font-bold text-[#38bdf8] text-xs">✓</div>
+            <div className="flex items-center space-x-3 text-[15px] text-white/95">
+              <div className="h-6 w-6 rounded-full bg-white/20 border border-white/30 flex items-center justify-center font-bold text-[#38BDF8] text-xs shrink-0">✓</div>
               <span>Access highest paying CPA offers in Australia (Publishers)</span>
             </div>
-            <div className="flex items-center space-x-3 text-sm text-slate-300">
-              <div className="h-6 w-6 rounded-full bg-[#0052FF]/20 border border-[#0052FF]/30 flex items-center justify-center font-bold text-[#38bdf8] text-xs">✓</div>
+            <div className="flex items-center space-x-3 text-[15px] text-white/95">
+              <div className="h-6 w-6 rounded-full bg-white/20 border border-white/30 flex items-center justify-center font-bold text-[#38BDF8] text-xs shrink-0">✓</div>
               <span>Real-time wallet payout logic with zero delay</span>
             </div>
           </div>
         </div>
 
-        <div className="text-slate-500 text-xs relative z-10">
+        <div className="text-white/75 text-xs relative z-10">
           &copy; {new Date().getFullYear()} Reward Mate. All rights reserved.
         </div>
       </div>
 
       {/* Right panel: Login forms */}
-      <div className="flex items-center justify-center p-4 sm:p-12 relative overflow-y-auto overflow-x-hidden bg-white h-full w-full">
-        <div className="w-full max-w-md space-y-8 animate-in fade-in duration-500 relative z-10">
+      <div className="flex items-center justify-center p-4 sm:p-10 relative overflow-y-auto overflow-x-hidden bg-[#FAFAFA] h-full w-full">
+        <div className="w-full max-w-md bg-white rounded-[9px] rm-hero-shadow p-7 sm:p-9 space-y-6 animate-in fade-in duration-500 relative z-10 my-auto">
           
           <div className="text-center lg:text-left">
-            <a href={getLandingUrl('/')} className="flex items-center justify-center lg:justify-start space-x-3 mb-6 lg:hidden cursor-pointer">
+            <a href={getLandingUrl('/')} className="flex items-center justify-center lg:justify-start space-x-3 mb-5 lg:hidden cursor-pointer">
               <RewardMateLogo variant="dark" imgClassName="h-6 sm:h-7 w-auto object-contain" tmClassName="text-[8px] sm:text-[9px]" />
             </a>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {isRegister ? 'Create Your Account' : 'Welcome Back'}
+            <h1 className="text-[26px] sm:text-[28px] font-extrabold text-[#020202] tracking-tight">
+              {isRegister ? 'Create your account' : 'Welcome back'}
             </h1>
-            <p className="text-slate-500 text-sm mt-2">
+            <p className="text-[#3F3F3F] text-sm mt-1.5">
               {isRegister ? 'Join as an Advertiser or Publisher to get started' : 'Sign in to access your Reward Mate portal'}
             </p>
           </div>
@@ -168,7 +164,7 @@ export default function Login() {
             <button
               onClick={handleGoogleLogin}
               type="button"
-              className="w-full border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold h-12 rounded-xl text-sm flex items-center justify-center gap-2.5 transition-all shadow-sm cursor-pointer"
+              className="w-full border border-[#A2A2A2]/35 bg-white hover:bg-[#FAFAFA] hover:border-[#0052FF]/45 text-[#181818] font-medium h-11 rounded-full text-sm flex items-center justify-center gap-2.5 transition-all cursor-pointer"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24">
                 <path
@@ -193,48 +189,48 @@ export default function Login() {
 
             <div className="flex items-center">
               <div className="border-t border-slate-200 flex-grow"></div>
-              <span className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Or continue with email</span>
+              <span className="px-3 text-xs font-medium text-[#3F3F3F]">or continue with email</span>
               <div className="border-t border-slate-200 flex-grow"></div>
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && (
               <>
                 {/* Full name field */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Full Name</label>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#3F3F3F]">Full Name</label>
                   <div className="relative">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                    <User className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#3F3F3F]" />
                     <input 
                       type="text" 
                       placeholder="e.g. John Doe"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full bg-[#f8fafc] border border-slate-200 rounded-xl h-12 pl-12 pr-4 text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                      className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 pl-11 pr-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
                       required
                     />
                   </div>
                 </div>
 
                 {/* Role Switcher */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Account Type</label>
-                  <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#3F3F3F]">Account Type</label>
+                  <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setRole('publisher')}
-                      className={`h-14 rounded-xl border flex flex-col justify-center items-center font-bold text-xs transition-all ${role === 'publisher' ? 'border-[#0052FF] bg-blue-50 text-[#0052FF]' : 'border-slate-200 bg-[#f8fafc] text-slate-500 hover:border-slate-300'}`}
+                      className={`h-14 rounded-[10px] border flex flex-col justify-center items-center font-semibold text-xs transition-all cursor-pointer ${role === 'publisher' ? 'border-[#0052FF] bg-[#0052FF]/[0.06] text-[#0052FF]' : 'border-[#A2A2A2]/30 bg-[#FAFAFA] text-[#3F3F3F] hover:border-[#0052FF]/45'}`}
                     >
-                      <Briefcase className="h-5 w-5 mb-1" />
+                      <Briefcase className="h-4 w-4 mb-1" />
                       Publisher / Affiliate
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate('/register/advertiser')}
-                      className="h-14 rounded-xl border flex flex-col justify-center items-center font-bold text-xs border-slate-200 bg-[#f8fafc] text-slate-500 hover:border-slate-300 transition-all"
+                      className="h-14 rounded-[10px] border flex flex-col justify-center items-center font-semibold text-xs border-[#A2A2A2]/30 bg-[#FAFAFA] text-[#3F3F3F] hover:border-[#0052FF]/45 hover:text-[#0052FF] transition-all cursor-pointer"
                     >
-                      <Layers className="h-5 w-5 mb-1" />
+                      <Layers className="h-4 w-4 mb-1" />
                       Advertiser / Brand
                     </button>
                   </div>
@@ -243,47 +239,47 @@ export default function Login() {
             )}
 
             {/* Email field */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Email Address</label>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#3F3F3F]">Email Address</label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#3F3F3F]" />
                 <input 
                   type="email" 
                   placeholder="e.g. name@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-[#f8fafc] border border-slate-200 rounded-xl h-12 pl-12 pr-4 text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                  className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 pl-11 pr-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
                   required
                 />
               </div>
             </div>
 
             {/* Password field */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex justify-between items-center">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Password</label>
+                <label className="text-xs font-semibold text-[#3F3F3F]">Password</label>
                 {!isRegister && (
-                  <button type="button" className="text-xs font-bold text-[#0052FF] hover:text-blue-700 transition-colors">
+                  <button type="button" className="text-xs font-medium text-[#0052FF] hover:underline cursor-pointer">
                     Forgot password?
                   </button>
                 )}
               </div>
               <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#3F3F3F]" />
                 <input 
                   type={showPassword ? 'text' : 'password'} 
                   placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-[#f8fafc] border border-slate-200 rounded-xl h-12 pl-12 pr-12 text-sm font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                  className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 pl-11 pr-11 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
                   required
                 />
                 <button 
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#3F3F3F] hover:text-[#020202] transition-colors cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
@@ -297,9 +293,9 @@ export default function Login() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="appearance-none h-4.5 w-4.5 bg-slate-50 border border-slate-200 rounded-md checked:bg-[#0052FF] checked:border-[#0052FF] transition-all relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0052FF]/20 flex items-center justify-center after:content-[''] after:absolute after:w-1 after:h-2 after:border-r-2 after:border-b-2 after:border-white after:rotate-45 after:-translate-y-[1px] after:opacity-0 checked:after:opacity-100 shrink-0"
+                  className="appearance-none h-4.5 w-4.5 bg-[#FAFAFA] border border-[#A2A2A2]/45 rounded-md checked:bg-[#0052FF] checked:border-[#0052FF] transition-all relative cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0052FF]/20 flex items-center justify-center after:content-[''] after:absolute after:w-1 after:h-2 after:border-r-2 after:border-b-2 after:border-white after:rotate-45 after:-translate-y-[1px] after:opacity-0 checked:after:opacity-100 shrink-0"
                 />
-                <label htmlFor="remember_me" className="ml-2.5 block text-xs font-bold text-slate-500 cursor-pointer">
+                <label htmlFor="remember_me" className="ml-2.5 block text-xs font-medium text-[#3F3F3F] cursor-pointer">
                   Remember me
                 </label>
               </div>
@@ -308,29 +304,29 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#0052FF] text-white font-bold h-12 rounded-xl text-sm flex items-center justify-center hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/10 disabled:opacity-50 mt-2"
+              className="w-full rm-btn-primary h-12 text-[15px] disabled:opacity-50 mt-2"
             >
               {loading ? (
                 <div className="h-5 w-5 rounded-full border-2 border-white border-t-transparent animate-spin" />
               ) : (
-                isRegister ? 'Register Account' : 'Sign In Portal'
+                isRegister ? 'Create Account' : 'Sign In'
               )}
             </button>
           </form>
 
           {/* Toggle form type */}
-          <div className="text-center text-sm font-semibold text-slate-500">
+          <div className="text-center text-sm text-[#3F3F3F]">
             {isRegister ? (
               <>
                 Already have an account?{' '}
-                <button onClick={() => setIsRegister(false)} className="text-[#0052FF] hover:underline">
+                <button onClick={() => setIsRegister(false)} className="text-[#0052FF] font-semibold hover:underline cursor-pointer">
                   Sign In
                 </button>
               </>
             ) : (
               <>
                 New to Reward Mate?{' '}
-                <button onClick={() => setIsRegister(true)} className="text-[#0052FF] hover:underline">
+                <button onClick={() => setIsRegister(true)} className="text-[#0052FF] font-semibold hover:underline cursor-pointer">
                   Create Account
                 </button>
               </>
@@ -339,30 +335,30 @@ export default function Login() {
 
           {/* Sandbox Helper panel */}
           {isMock && (
-            <div className="bg-[#f8fafc] border border-slate-200/80 rounded-2xl p-6 space-y-4 shadow-sm">
+            <div className="bg-[#FAFAFA] border border-[#A2A2A2]/25 rounded-[9px] p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <div className="text-xs font-bold uppercase tracking-wider text-blue-600">Sandbox Simulation Mode</div>
-                <span className="bg-blue-50 text-[#0052FF] text-[10px] font-extrabold rounded-full px-2.5 py-0.5">Active</span>
+                <div className="text-xs font-bold text-[#0052FF]">Sandbox Simulation Mode</div>
+                <span className="bg-[#0052FF]/[0.08] text-[#0052FF] text-[11px] font-semibold rounded-full px-2.5 py-0.5">Active</span>
               </div>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Supabase credentials not configured. Click any button below to instantly log in as a sandbox role:
+              <p className="text-xs text-[#3F3F3F] leading-relaxed">
+                Click any role below to preview the portal instantly:
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={() => handleMockLogin('advertiser@rewardmate.com.au')}
-                  className="bg-blue-50 hover:bg-blue-100 text-[#0052FF] border border-blue-200/50 py-2.5 rounded-lg text-[10px] font-bold text-center transition-all shadow-sm"
+                  className="bg-white hover:bg-[#0052FF] text-[#0052FF] hover:text-white border border-[#0052FF]/30 py-2 rounded-full text-xs font-medium text-center transition-colors cursor-pointer"
                 >
                   Advertiser
                 </button>
                 <button
                   onClick={() => handleMockLogin('publisher@rewardmate.com.au')}
-                  className="bg-blue-50 hover:bg-blue-100 text-[#0052FF] border border-blue-200/50 py-2.5 rounded-lg text-[10px] font-bold text-center transition-all shadow-sm"
+                  className="bg-white hover:bg-[#0052FF] text-[#0052FF] hover:text-white border border-[#0052FF]/30 py-2 rounded-full text-xs font-medium text-center transition-colors cursor-pointer"
                 >
                   Publisher
                 </button>
                 <button
                   onClick={() => handleMockLogin('admin@rewardmate.com.au')}
-                  className="bg-blue-50 hover:bg-blue-100 text-[#0052FF] border border-blue-200/50 py-2.5 rounded-lg text-[10px] font-bold text-center transition-all shadow-sm"
+                  className="bg-white hover:bg-[#0052FF] text-[#0052FF] hover:text-white border border-[#0052FF]/30 py-2 rounded-full text-xs font-medium text-center transition-colors cursor-pointer"
                 >
                   Admin
                 </button>

@@ -46,7 +46,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-screen bg-slate-50 text-slate-850">
+      <div className="flex justify-center items-center h-screen bg-[#FAFAFA] text-[#181818]">
         <div className="h-8 w-8 rounded-full border-4 border-[#0052FF]/20 border-t-[#0052FF] animate-spin"></div>
       </div>
     );
@@ -55,13 +55,13 @@ export default function App() {
   return (
     <>
       {isImpersonating && (
-        <div className="bg-[#1e293b] border-b border-slate-700 text-white py-2 px-4 shadow-md sticky top-0 z-50 flex items-center justify-between font-sans text-xs">
+        <div className="bg-[#003ECC] border-b border-white/15 text-white py-2 px-4 shadow-md sticky top-0 z-50 flex items-center justify-between font-sans text-xs">
           <div className="flex items-center gap-2 mx-auto">
-            <span className="h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+            <span className="h-2 w-2 rounded-full bg-[#38BDF8] animate-ping"></span>
             <span>Impersonating user: <strong>{profile?.full_name || profile?.email}</strong> ({profile?.user_type})</span>
             <button
               onClick={stopImpersonating}
-              className="ml-4 bg-[#0052FF] hover:bg-blue-600 text-white font-extrabold px-3.5 py-1 rounded-xl transition-all cursor-pointer shadow-sm text-[10px] uppercase tracking-wider"
+              className="ml-4 bg-white hover:bg-[#FAFAFA] text-[#003ECC] font-semibold px-3.5 py-1 rounded-full transition-all cursor-pointer shadow-sm text-xs"
             >
               Exit Impersonation
             </button>
@@ -74,15 +74,16 @@ export default function App() {
         toastOptions={{
           style: {
             background: '#ffffff',
-            color: '#0f172a',
-            border: '1px solid #e2e8f0',
-            borderRadius: '12px',
-            boxShadow: '0 10px 15px -3px rgba(0,0,0,0.05), 0 4px 6px -2px rgba(0,0,0,0.05)'
+            color: '#181818',
+            border: '1px solid rgba(162, 162, 162, 0.25)',
+            borderRadius: '9px',
+            boxShadow: '0 0 10px rgba(0, 0, 0, 0.14)',
+            fontFamily: '"Poppins", sans-serif',
           },
           classNames: {
-            toast: 'font-sans border border-slate-100',
-            success: '!border-emerald-200 bg-emerald-50/50 text-emerald-800',
-            error: '!border-red-200 bg-red-50/50 text-red-800',
+            toast: 'font-sans',
+            success: '!border-emerald-200 bg-emerald-50/70 text-emerald-800',
+            error: '!border-red-200 bg-red-50/70 text-red-800',
           }
         }}
       />
@@ -186,19 +187,21 @@ function ClickRedirect() {
   }, [code]);
 
   return (
-    <div className="flex flex-col justify-center items-center h-screen bg-[#0d0f17] text-white font-sans p-6">
-      {errorMsg ? (
-        <div className="space-y-4 text-center">
-          <div className="text-red-500 font-bold text-lg">Error: {errorMsg}</div>
-          <p className="text-slate-400 text-xs">This affiliate link could not be verified or has expired.</p>
-        </div>
-      ) : (
-        <div className="space-y-4 text-center">
-          <div className="h-10 w-10 rounded-full border-4 border-[#0052FF]/30 border-t-[#0052FF] animate-spin mx-auto"></div>
-          <div className="text-sm font-bold text-[#0052FF]">Tracking Referral Click...</div>
-          <p className="text-slate-400 text-xs">You are being redirected to our sponsor on a secure connection.</p>
-        </div>
-      )}
+    <div className="flex flex-col justify-center items-center h-screen bg-[#FAFAFA] text-[#181818] font-sans p-6">
+      <div className="bg-white rounded-[9px] rm-card-shadow p-8 sm:p-10 max-w-md w-full text-center">
+        {errorMsg ? (
+          <div className="space-y-3">
+            <div className="text-red-600 font-bold text-lg">Error: {errorMsg}</div>
+            <p className="text-[#3F3F3F] text-sm">This affiliate link could not be verified or has expired.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="h-10 w-10 rounded-full border-4 border-[#0052FF]/20 border-t-[#0052FF] animate-spin mx-auto"></div>
+            <div className="text-base font-bold text-[#0052FF]">Tracking Referral Click...</div>
+            <p className="text-[#3F3F3F] text-sm">You are being redirected to our sponsor on a secure connection.</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

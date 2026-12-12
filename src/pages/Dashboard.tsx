@@ -53,8 +53,8 @@ export const printInvoice = (inv: any, brand: any) => {
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <style>
           body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            color: #1e293b;
+            font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #181818;
             margin: 0;
             padding: 40px;
             font-size: 14px;
@@ -797,7 +797,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
   ).size;
 
   return (
-    <div className="flex h-screen overflow-hidden w-full bg-slate-50 text-slate-800 font-sans selection:bg-[#0052FF]/10">
+    <div className="flex h-screen overflow-hidden w-full bg-[#FAFAFA] text-[#181818] font-sans selection:bg-[#0052FF]/15">
       
       {/* MOBILE SIDEBAR DRAWER (Sliding panel) */}
       {mobileMenuOpen && (
@@ -806,35 +806,35 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)}></div>
           
           {/* Drawer Panel */}
-          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-[#090b16] border-r border-white/5 pt-5 pb-4 transition-all duration-300 animate-in slide-in-from-left text-white">
+          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-[#0052FF] border-r border-white/15 pt-5 pb-4 transition-all duration-300 animate-in slide-in-from-left text-white">
             <div className="absolute right-4 top-4">
               <button 
                 onClick={() => setMobileMenuOpen(false)}
-                className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
             </div>
 
             {/* Logo */}
-            <div className="px-6 pb-5 flex items-center border-b border-white/5">
+            <div className="px-6 pb-5 flex items-center border-b border-white/15">
               <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
 
             {/* Profile Card */}
             <div className="px-4 py-4">
-              <div className="flex items-center justify-between p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all cursor-pointer text-white">
+              <div className="flex items-center justify-between p-3 rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/15 transition-all cursor-pointer text-white">
                 <div className="flex items-center space-x-3">
                   {profile.avatar_url ? (
-                    <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0" alt="Avatar" />
+                    <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0 border border-white/40" alt="Avatar" />
                   ) : (
-                    <div className="h-8 w-8 rounded-full bg-[#0052FF] text-white flex items-center justify-center font-extrabold text-sm select-none shadow shrink-0">
+                    <div className="h-8 w-8 rounded-full bg-white text-[#0052FF] flex items-center justify-center font-extrabold text-sm select-none shadow-xs shrink-0">
                       {profile.full_name ? profile.full_name.charAt(0).toUpperCase() : profile.email.charAt(0).toUpperCase()}
                     </div>
                   )}
                   <div>
-                    <div className="text-xs font-bold text-slate-200 leading-none mb-1 truncate max-w-[150px]">{profile.full_name || 'Advertiser'}</div>
-                    <div className="text-[9px] text-slate-400 font-bold">ID: {formatUserId(profile.id)}</div>
+                    <div className="text-xs font-bold text-white leading-none mb-1 truncate max-w-[150px]">{profile.full_name || 'Advertiser'}</div>
+                    <div className="text-[10px] text-white/80 font-medium">ID: {formatUserId(profile.id)}</div>
                   </div>
                 </div>
               </div>
@@ -862,19 +862,19 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                       setActiveTab(item.id as any);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center px-3.5 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`w-full flex items-center px-3.5 py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${
                       isActive 
-                        ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                        : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                        ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                        : 'text-white/85 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
                       <div className="flex items-center">
-                        <Icon className={`h-4.5 w-4.5 mr-3 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                        <Icon className={`h-4.5 w-4.5 mr-3 ${isActive ? 'text-white' : 'text-white/80'}`} />
                         <span>{item.label}</span>
                       </div>
                       {showBadge && (
-                        <span className="bg-[#0052FF] text-white text-[9px] font-black px-1.5 py-0.5 rounded-full select-none shrink-0">
+                        <span className="bg-white text-[#0052FF] text-[10px] font-bold px-2 py-0.5 rounded-full select-none shrink-0">
                           {pendingApplicationsCount}
                         </span>
                       )}
@@ -885,13 +885,13 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
             </nav>
 
             {/* Footer */}
-            <div className="p-4 border-t border-white/5 bg-[#090b16]">
+            <div className="p-4 border-t border-white/15 bg-[#0052FF]">
               <button 
                 onClick={() => {
                   signOut();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white transition-colors bg-white/5 hover:bg-white/10 h-10 rounded-xl cursor-pointer"
+                className="w-full flex items-center justify-center text-xs font-semibold text-white hover:bg-white hover:text-[#0052FF] transition-colors bg-white/15 border border-white/30 h-10 rounded-full cursor-pointer"
               >
                 <LogOut className="h-4 w-4 mr-2" /> Sign Out
               </button>
@@ -900,22 +900,22 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
         </div>
       )}
       
-      {/* 1. LEFT SIDEBAR PANEL (Fixed) */}
-      <aside className={`hidden lg:flex bg-[#090b16] flex-col justify-between shrink-0 h-full z-20 transition-all duration-300 ${isSidebarCollapsed ? 'w-16' : 'w-64'}`}>
+      {/* 1. LEFT SIDEBAR PANEL (Fixed - RewardMate Brand Blue SWD style) */}
+      <aside className={`hidden lg:flex bg-[#0052FF] flex-col justify-between shrink-0 h-full z-20 transition-all duration-300 shadow-md ${isSidebarCollapsed ? 'w-16' : 'w-64'}`}>
         <div className="flex flex-col w-full">
           {/* Logo Header */}
-          <div className={`py-5 flex items-center border-b border-white/5 bg-[#090b16] w-full ${isSidebarCollapsed ? 'justify-center px-0' : 'px-6'}`}>
+          <div className={`py-5 flex items-center border-b border-white/15 bg-[#0052FF] w-full ${isSidebarCollapsed ? 'justify-center px-0' : 'px-6'}`}>
             {isSidebarCollapsed ? (
               <div className="flex flex-col items-center gap-3">
                 <img 
                   src="/RewardMateFav.png" 
-                  className="h-7 w-7 object-contain cursor-pointer" 
+                  className="h-7 w-7 object-contain cursor-pointer brightness-0 invert" 
                   alt="Reward Mate Favicon"
                   onClick={() => setIsSidebarCollapsed(false)}
                 />
                 <button 
                   onClick={() => setIsSidebarCollapsed(false)}
-                  className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5"
+                  className="h-7 w-7 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                   title="Expand Menu"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -926,7 +926,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                 <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
                 <button 
                   onClick={() => setIsSidebarCollapsed(true)}
-                  className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5 shrink-0"
+                  className="h-7 w-7 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
                   title="Collapse Menu"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -937,21 +937,21 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
 
           {/* Profile Card */}
           <div className={isSidebarCollapsed ? 'px-2 py-4 flex justify-center' : 'px-4 py-4'}>
-            <div className={`flex items-center justify-between p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all cursor-pointer group text-white ${isSidebarCollapsed ? 'w-10 h-10 p-0 justify-center' : 'w-full'}`}>
+            <div className={`flex items-center justify-between p-3 rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/15 transition-all cursor-pointer group text-white ${isSidebarCollapsed ? 'w-10 h-10 p-0 justify-center' : 'w-full'}`}>
               <div className="flex items-center space-x-3">
                 {profile.avatar_url ? (
-                  <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0" alt="Avatar" />
+                  <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0 border border-white/40" alt="Avatar" />
                 ) : (
-                  <div className="h-8 w-8 rounded-full bg-[#0052FF] text-white flex items-center justify-center font-extrabold text-xs shrink-0">
+                  <div className="h-8 w-8 rounded-full bg-white text-[#0052FF] flex items-center justify-center font-extrabold text-xs shrink-0">
                     {profile.full_name ? profile.full_name.charAt(0).toUpperCase() : profile.email.charAt(0).toUpperCase()}
                   </div>
                 )}
                 {!isSidebarCollapsed && (
                   <div className="truncate">
-                    <div className="text-xs font-bold text-slate-200 leading-none mb-1 truncate">
+                    <div className="text-xs font-bold text-white leading-none mb-1 truncate">
                       {profile.full_name || 'Advertiser'}
                     </div>
-                    <div className="text-[9px] text-slate-400 font-bold">ID: {formatUserId(profile.id)}</div>
+                    <div className="text-[10px] text-white/80 font-medium">ID: {formatUserId(profile.id)}</div>
                   </div>
                 )}
               </div>
@@ -963,71 +963,71 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
             <button
               onClick={() => setActiveTab('overview')}
               title="Overview"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'overview' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <LayoutDashboard className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <LayoutDashboard className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Overview</span>}
             </button>
             <button
               onClick={() => setActiveTab('campaigns')}
               title="My Campaigns"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'campaigns' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <FolderKanban className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <FolderKanban className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>My Campaigns</span>}
             </button>
             <button
               onClick={() => setActiveTab('wallet')}
               title="Invoices"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'wallet' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <DollarSign className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <DollarSign className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Invoices</span>}
             </button>
             <button
               onClick={() => setActiveTab('transactions')}
               title="Transactions"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'transactions' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Receipt className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Receipt className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Transactions</span>}
             </button>
              <button
               onClick={() => setActiveTab('affiliates')}
               title="Affiliates"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3.5'} ${
                 activeTab === 'affiliates' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
               <div className="flex items-center truncate">
                 <div className="relative">
-                  <Users className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+                  <Users className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
                   {isSidebarCollapsed && !hasClickedAffiliates && pendingApplicationsCount > 0 && (
-                    <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#0052FF]" />
+                    <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-[#38BDF8]" />
                   )}
                 </div>
                 {!isSidebarCollapsed && <span>Affiliates</span>}
               </div>
               {!isSidebarCollapsed && !hasClickedAffiliates && pendingApplicationsCount > 0 && (
-                <span className="bg-[#0052FF] text-white text-[9px] font-black px-1.5 py-0.5 rounded-full select-none shrink-0 ml-2">
+                <span className="bg-white text-[#0052FF] text-[10px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
                   {pendingApplicationsCount}
                 </span>
               )}
@@ -1035,36 +1035,36 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
             <button
               onClick={() => setActiveTab('brand-settings')}
               title="Brand Settings"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'brand-settings' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Sliders className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Sliders className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Brand Settings</span>}
             </button>
             <button
               onClick={() => setActiveTab('messages')}
               title="Messages"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'messages' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Mail className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Mail className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Messages</span>}
             </button>
           </nav>
         </div>
 
         {/* Sidebar Footer */}
-        <div className={`border-t border-white/5 bg-[#090b16] ${isSidebarCollapsed ? 'p-2' : 'p-4'}`}>
+        <div className={`border-t border-white/15 bg-[#0052FF] ${isSidebarCollapsed ? 'p-2' : 'p-4'}`}>
           {!isSidebarCollapsed && (
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-2 text-slate-500 font-bold select-none">
-                <span className="text-[10px] tracking-wider font-semibold uppercase text-slate-455">v1.0</span>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center space-x-2 text-white/75 font-medium select-none">
+                <span className="text-[11px]">Reward Mate v1.0</span>
               </div>
             </div>
           )}
@@ -1072,7 +1072,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
           <button 
             onClick={signOut}
             title="Sign Out"
-            className="w-full flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white transition-colors bg-white/5 hover:bg-white/10 h-10 rounded-xl cursor-pointer"
+            className="w-full flex items-center justify-center text-xs font-semibold text-white hover:bg-white hover:text-[#0052FF] transition-colors bg-white/15 border border-white/30 h-10 rounded-full cursor-pointer"
           >
             <LogOut className={`h-4 w-4 shrink-0 ${isSidebarCollapsed ? '' : 'mr-2'}`} />
             {!isSidebarCollapsed && <span>Sign Out</span>}
@@ -3562,7 +3562,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
     }));
 
   return (
-    <div className="flex h-screen overflow-hidden w-full bg-slate-50 text-slate-800 font-sans selection:bg-[#0052FF]/10">
+    <div className="flex h-screen overflow-hidden w-full bg-[#FAFAFA] text-[#181818] font-sans selection:bg-[#0052FF]/15">
       
       {/* MOBILE SIDEBAR DRAWER (Sliding panel) */}
       {mobileMenuOpen && (
@@ -3571,35 +3571,35 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setMobileMenuOpen(false)}></div>
           
           {/* Drawer Panel */}
-          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-[#090b16] border-r border-white/5 pt-5 pb-4 transition-all duration-300 animate-in slide-in-from-left text-white">
+          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-[#0052FF] border-r border-white/15 pt-5 pb-4 transition-all duration-300 animate-in slide-in-from-left text-white">
             <div className="absolute right-4 top-4">
               <button 
                 onClick={() => setMobileMenuOpen(false)}
-                className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className="h-8 w-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer"
               >
                 <X className="h-4.5 w-4.5" />
               </button>
             </div>
 
             {/* Logo */}
-            <div className="px-6 pb-5 flex items-center border-b border-white/5">
+            <div className="px-6 pb-5 flex items-center border-b border-white/15">
               <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
             </div>
 
             {/* Profile Card */}
             <div className="px-4 py-4">
-              <div className="flex items-center justify-between p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all cursor-pointer text-white">
+              <div className="flex items-center justify-between p-3 rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/15 transition-all cursor-pointer text-white">
                 <div className="flex items-center space-x-3">
                   {profile.avatar_url ? (
-                    <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0" alt="Avatar" />
+                    <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0 border border-white/40" alt="Avatar" />
                   ) : (
-                    <div className="h-8 w-8 rounded-full bg-purple-600 text-white flex items-center justify-center font-extrabold text-sm select-none shadow shrink-0">
+                    <div className="h-8 w-8 rounded-full bg-white text-[#0052FF] flex items-center justify-center font-extrabold text-sm select-none shadow-xs shrink-0">
                       {profile.full_name ? profile.full_name.charAt(0).toUpperCase() : profile.email.charAt(0).toUpperCase()}
                     </div>
                   )}
                   <div>
-                    <div className="text-xs font-bold text-slate-200 leading-none mb-1 truncate max-w-[150px]">{profile.full_name || 'Admin'}</div>
-                    <div className="text-[9px] text-slate-400 font-bold">ID: {formatUserId(profile.id)}</div>
+                    <div className="text-xs font-bold text-white leading-none mb-1 truncate max-w-[150px]">{profile.full_name || 'Admin'}</div>
+                    <div className="text-[10px] text-white/80 font-medium">ID: {formatUserId(profile.id)}</div>
                   </div>
                 </div>
               </div>
@@ -3632,18 +3632,18 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                         }
                       }
                     }}
-                    className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${
                       isActive 
-                        ? 'bg-white/10 text-white border-l-4 border-purple-500 pl-2.5' 
-                        : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                        ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                        : 'text-white/85 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     <div className="flex items-center">
-                      <Icon className={`h-4.5 w-4.5 mr-3 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                      <Icon className={`h-4.5 w-4.5 mr-3 ${isActive ? 'text-white' : 'text-white/80'}`} />
                       <span>{item.label}</span>
                     </div>
                     {item.id === 'contact-messages' && contactInquiries.filter(i => !i.replied).length > 0 && (
-                      <span className="bg-amber-500 text-white text-[7px] font-black h-3.5 px-1.5 rounded-full flex items-center justify-center min-w-3.5 border border-[#0d0f17]">
+                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
                         {contactInquiries.filter(i => !i.replied).length}
                       </span>
                     )}
@@ -3653,13 +3653,13 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
             </nav>
 
             {/* Footer */}
-            <div className="p-4 border-t border-white/5 bg-[#090b16]">
+            <div className="p-4 border-t border-white/15 bg-[#0052FF]">
               <button 
                 onClick={() => {
                   signOut();
                   setMobileMenuOpen(false);
                 }}
-                className="w-full flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white transition-colors bg-white/5 hover:bg-white/10 h-10 rounded-xl cursor-pointer"
+                className="w-full flex items-center justify-center text-xs font-semibold text-white hover:bg-white hover:text-[#0052FF] transition-colors bg-white/15 border border-white/30 h-10 rounded-full cursor-pointer"
               >
                 <LogOut className="h-4 w-4 mr-2" /> Sign Out
               </button>
@@ -3668,22 +3668,22 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         </div>
       )}
       
-      {/* 1. LEFT SIDEBAR PANEL (Fixed) */}
-      <aside className={`hidden lg:flex bg-[#090b16] flex-col justify-between shrink-0 h-full z-20 transition-all duration-300 ${isSidebarCollapsed ? 'w-16' : 'w-64'}`}>
+      {/* 1. LEFT SIDEBAR PANEL (Fixed - RewardMate Brand Blue SWD style) */}
+      <aside className={`hidden lg:flex bg-[#0052FF] flex-col justify-between shrink-0 h-full z-20 transition-all duration-300 shadow-md ${isSidebarCollapsed ? 'w-16' : 'w-64'}`}>
         <div className="flex flex-col w-full">
           {/* Logo Header */}
-          <div className={`py-5 flex items-center border-b border-white/5 bg-[#090b16] w-full ${isSidebarCollapsed ? 'justify-center px-0' : 'px-6'}`}>
+          <div className={`py-5 flex items-center border-b border-white/15 bg-[#0052FF] w-full ${isSidebarCollapsed ? 'justify-center px-0' : 'px-6'}`}>
             {isSidebarCollapsed ? (
               <div className="flex flex-col items-center gap-3">
                 <img 
                   src="/RewardMateFav.png" 
-                  className="h-7 w-7 object-contain cursor-pointer" 
+                  className="h-7 w-7 object-contain cursor-pointer brightness-0 invert" 
                   alt="Reward Mate Favicon"
                   onClick={() => setIsSidebarCollapsed(false)}
                 />
                 <button 
                   onClick={() => setIsSidebarCollapsed(false)}
-                  className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5"
+                  className="h-7 w-7 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                   title="Expand Menu"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -3694,7 +3694,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 <RewardMateLogo variant="light" imgClassName="h-6 w-auto object-contain" tmClassName="text-[8px]" />
                 <button 
                   onClick={() => setIsSidebarCollapsed(true)}
-                  className="h-7 w-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer border border-white/5 shrink-0"
+                  className="h-7 w-7 flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer shrink-0"
                   title="Collapse Menu"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -3705,21 +3705,21 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
 
           {/* Profile Card */}
           <div className={isSidebarCollapsed ? 'px-2 py-4 flex justify-center' : 'px-4 py-4'}>
-            <div className={`flex items-center justify-between p-3 rounded-xl border border-white/5 bg-white/5 hover:bg-white/10 transition-all cursor-pointer group text-white ${isSidebarCollapsed ? 'w-10 h-10 p-0 justify-center' : 'w-full'}`}>
+            <div className={`flex items-center justify-between p-3 rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/15 transition-all cursor-pointer group text-white ${isSidebarCollapsed ? 'w-10 h-10 p-0 justify-center' : 'w-full'}`}>
               <div className="flex items-center space-x-3">
                 {profile.avatar_url ? (
-                  <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0" alt="Avatar" />
+                  <img src={profile.avatar_url} className="h-8 w-8 rounded-full object-cover shrink-0 border border-white/40" alt="Avatar" />
                 ) : (
-                  <div className="h-8 w-8 rounded-full bg-purple-650 text-white flex items-center justify-center font-extrabold text-xs shrink-0">
+                  <div className="h-8 w-8 rounded-full bg-white text-[#0052FF] flex items-center justify-center font-extrabold text-xs shrink-0">
                     {profile.full_name ? profile.full_name.charAt(0).toUpperCase() : profile.email.charAt(0).toUpperCase()}
                   </div>
                 )}
                 {!isSidebarCollapsed && (
                   <div className="truncate">
-                    <div className="text-xs font-bold text-slate-200 leading-none mb-1 truncate">
+                    <div className="text-xs font-bold text-white leading-none mb-1 truncate">
                       {profile.full_name || 'Administrator'}
                     </div>
-                    <div className="text-[9px] text-slate-400 font-bold">ID: {formatUserId(profile.id)}</div>
+                    <div className="text-[10px] text-white/80 font-medium">ID: {formatUserId(profile.id)}</div>
                   </div>
                 )}
               </div>
@@ -3731,25 +3731,25 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
             <button
               onClick={() => setActiveTab('overview')}
               title="Overview"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'overview' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <LayoutDashboard className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <LayoutDashboard className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Overview</span>}
             </button>
             <button
               onClick={() => setActiveTab('brands')}
               title="Brands"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'brands' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Building className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Building className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Brands</span>}
             </button>
             <button
@@ -3763,37 +3763,37 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 }
               }}
               title="Brand Invoices"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'invoices' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Receipt className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Receipt className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Brand Invoices</span>}
             </button>
             <button
               onClick={() => setActiveTab('affiliates')}
               title="Affiliates"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'affiliates' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Users className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Users className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Affiliates</span>}
             </button>
              <button
               onClick={() => setActiveTab('messages')}
               title="Messages"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'messages' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Mail className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Mail className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Messages</span>}
             </button>
             <button
@@ -3807,16 +3807,16 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 }
               }}
               title="Contact Messages"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'contact-messages' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
               <div className="relative flex items-center shrink-0">
-                <Bell className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+                <Bell className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
                 {contactInquiries.filter(i => !i.replied).length > 0 && (
-                  <span className={`absolute bg-amber-500 text-white text-[7px] font-black h-3 px-1 rounded-full flex items-center justify-center min-w-3 border border-[#0d0f17] ${
+                  <span className={`absolute bg-amber-400 text-[#020202] text-[8px] font-bold h-3.5 px-1 rounded-full flex items-center justify-center min-w-3.5 ${
                     isSidebarCollapsed ? '-top-1.5 -right-1' : '-top-2 left-2'
                   }`}>
                     {contactInquiries.filter(i => !i.replied).length}
@@ -3828,24 +3828,24 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
             <button
               onClick={() => setActiveTab('settings')}
               title="Account Settings"
-              className={`w-full flex items-center py-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
                 activeTab === 'settings' 
-                  ? 'bg-white/10 text-white border-l-4 border-[#0052FF] pl-2.5' 
-                  : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <Sliders className={`h-4.5 w-4.5 text-slate-400 shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              <Sliders className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Account Settings</span>}
             </button>
           </nav>
         </div>
 
         {/* Sidebar Footer */}
-        <div className={`border-t border-white/5 bg-[#090b16] ${isSidebarCollapsed ? 'p-2' : 'p-4'}`}>
+        <div className={`border-t border-white/15 bg-[#0052FF] ${isSidebarCollapsed ? 'p-2' : 'p-4'}`}>
           {!isSidebarCollapsed && (
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-2 text-slate-500 font-bold select-none">
-                <span className="text-[10px] tracking-wider font-semibold uppercase text-slate-455">v1.0</span>
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center space-x-2 text-white/75 font-medium select-none">
+                <span className="text-[11px]">Reward Mate v1.0</span>
               </div>
             </div>
           )}
@@ -3853,7 +3853,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           <button 
             onClick={signOut}
             title="Sign Out"
-            className="w-full flex items-center justify-center text-xs font-bold text-slate-300 hover:text-white transition-colors bg-white/5 hover:bg-white/10 h-10 rounded-xl cursor-pointer"
+            className="w-full flex items-center justify-center text-xs font-semibold text-white hover:bg-white hover:text-[#0052FF] transition-colors bg-white/15 border border-white/30 h-10 rounded-full cursor-pointer"
           >
             <LogOut className={`h-4 w-4 shrink-0 ${isSidebarCollapsed ? '' : 'mr-2'}`} />
             {!isSidebarCollapsed && <span>Sign Out</span>}
