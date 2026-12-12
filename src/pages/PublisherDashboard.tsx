@@ -1753,30 +1753,45 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                                 <td className="py-3.5 px-4 font-bold text-slate-700">{camp.epc || '-'}</td>
                                 <td className="py-3.5 px-4 font-bold text-slate-500">{camp.avg_payout_days || '30'}</td>
                                 <td className="py-3.5 px-4">
-                                  {isApproved ? (
-                                    <button
-                                      onClick={async () => {
-                                        const link = myLinks.find(l => l.campaign_id === camp.id);
-                                        if (link) {
-                                          handleCopyLink(link.code);
-                                        } else {
-                                          try {
-                                            toast.loading('Generating tracking link...', { id: `gen-${camp.id}` });
-                                            const newLink = await generateAffiliateLink(profile.id, camp.id);
-                                            toast.success('Link generated and copied!', { id: `gen-${camp.id}` });
-                                            const trackingUrl = buildTrackingUrl(newLink.code);
-                                            navigator.clipboard.writeText(trackingUrl);
-                                            loadData();
-                                          } catch (e: any) {
-                                            toast.error(e.message || 'Failed to generate link.', { id: `gen-${camp.id}` });
-                                          }
-                                        }
-                                      }}
-                                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded border border-emerald-700 flex items-center gap-1 w-fit text-[10px] cursor-pointer transition-colors shadow-sm"
-                                    >
-                                      <Copy className="h-3 w-3" /> Copy Link
-                                    </button>
-                                  ) : isPending ? (
+                                  {isApproved ? (() => {
+                                    const link = myLinks.find(l => l.campaign_id === camp.id);
+                                    const visibleUrl = link ? buildTrackingUrl(link.code) : null;
+                                    return (
+                                      <div className="flex items-center gap-1.5">
+                                        {visibleUrl && (
+                                          <input
+                                            type="text"
+                                            readOnly
+                                            value={visibleUrl}
+                                            onClick={(e) => e.currentTarget.select()}
+                                            title={visibleUrl}
+                                            className="w-44 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-[10px] font-mono text-slate-700 focus:outline-none focus:border-[#0052FF] select-all"
+                                          />
+                                        )}
+                                        <button
+                                          onClick={async () => {
+                                            if (link) {
+                                              handleCopyLink(link.code);
+                                            } else {
+                                              try {
+                                                toast.loading('Generating tracking link...', { id: `gen-${camp.id}` });
+                                                const newLink = await generateAffiliateLink(profile.id, camp.id);
+                                                toast.success('Link generated and copied!', { id: `gen-${camp.id}` });
+                                                const trackingUrl = buildTrackingUrl(newLink.code);
+                                                navigator.clipboard.writeText(trackingUrl);
+                                                loadData();
+                                              } catch (e: any) {
+                                                toast.error(e.message || 'Failed to generate link.', { id: `gen-${camp.id}` });
+                                              }
+                                            }
+                                          }}
+                                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded border border-emerald-700 flex items-center gap-1 w-fit text-[10px] cursor-pointer transition-colors shadow-sm shrink-0"
+                                        >
+                                          <Copy className="h-3 w-3" /> {visibleUrl ? 'Copy' : 'Copy Link'}
+                                        </button>
+                                      </div>
+                                    );
+                                  })() : isPending ? (
                                     <span className="text-amber-600 font-bold bg-amber-50/50 px-2 py-0.5 rounded border border-amber-100 flex items-center gap-1 w-fit text-[10px] animate-pulse">
                                       Pending
                                     </span>
@@ -1838,51 +1853,71 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                             <p className="text-[11px] text-slate-500 leading-relaxed font-sans line-clamp-3">{camp.description}</p>
                           </div>
 
-                          <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                            <div>
-                              <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Commission</div>
-                              <div className="text-xs font-extrabold text-[#0052FF]">{camp.commission_rate || `${camp.payout_amount}% per Sale`}</div>
-                            </div>
-                            
-                            {isApproved ? (
-                              <button
-                                onClick={async () => {
-                                  const link = myLinks.find(l => l.campaign_id === camp.id);
-                                  if (link) {
-                                    handleCopyLink(link.code);
-                                  } else {
-                                    try {
-                                      toast.loading('Generating tracking link...', { id: `gen-${camp.id}` });
-                                      const newLink = await generateAffiliateLink(profile.id, camp.id);
-                                      toast.success('Link generated and copied!', { id: `gen-${camp.id}` });
-                                      const trackingUrl = buildTrackingUrl(newLink.code);
-                                      navigator.clipboard.writeText(trackingUrl);
-                                      loadData();
-                                    } catch (e: any) {
-                                      toast.error(e.message || 'Failed to generate link.', { id: `gen-${camp.id}` });
+                          <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Commission</div>
+                                <div className="text-xs font-extrabold text-[#0052FF]">{camp.commission_rate || `${camp.payout_amount}% per Sale`}</div>
+                              </div>
+                              
+                              {isApproved ? (
+                                <button
+                                  onClick={async () => {
+                                    const link = myLinks.find(l => l.campaign_id === camp.id);
+                                    if (link) {
+                                      handleCopyLink(link.code);
+                                    } else {
+                                      try {
+                                        toast.loading('Generating tracking link...', { id: `gen-${camp.id}` });
+                                        const newLink = await generateAffiliateLink(profile.id, camp.id);
+                                        toast.success('Link generated and copied!', { id: `gen-${camp.id}` });
+                                        const trackingUrl = buildTrackingUrl(newLink.code);
+                                        navigator.clipboard.writeText(trackingUrl);
+                                        loadData();
+                                      } catch (e: any) {
+                                        toast.error(e.message || 'Failed to generate link.', { id: `gen-${camp.id}` });
+                                      }
                                     }
-                                  }
-                                }}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
-                              >
-                                <Copy className="h-3.5 w-3.5" /> Copy Link
-                              </button>
-                            ) : isPending ? (
-                              <span className="text-amber-600 font-bold text-xs bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-100 flex items-center gap-1 select-none animate-pulse">
-                                Pending
-                              </span>
-                            ) : isRejected ? (
-                              <span className="text-rose-600 font-bold text-xs bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-100 flex items-center gap-1 select-none">
-                                Declined
-                              </span>
-                            ) : (
-                              <button 
-                                onClick={() => setSelectedCampaignForModal(camp)}
-                                className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold px-3 py-1.5 rounded-xl text-[10px] transition-colors cursor-pointer shadow-sm"
-                              >
-                                Join Offer
-                              </button>
-                            )}
+                                  }}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 cursor-pointer transition-colors shadow-sm shrink-0"
+                                >
+                                  <Copy className="h-3.5 w-3.5" /> Copy Link
+                                </button>
+                              ) : isPending ? (
+                                <span className="text-amber-600 font-bold text-xs bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-100 flex items-center gap-1 select-none animate-pulse">
+                                  Pending
+                                </span>
+                              ) : isRejected ? (
+                                <span className="text-rose-600 font-bold text-xs bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-100 flex items-center gap-1 select-none">
+                                  Declined
+                                </span>
+                              ) : (
+                                <button 
+                                  onClick={() => setSelectedCampaignForModal(camp)}
+                                  className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold px-3 py-1.5 rounded-xl text-[10px] transition-colors cursor-pointer shadow-sm"
+                                >
+                                  Join Offer
+                                </button>
+                              )}
+                            </div>
+
+                            {isApproved && (() => {
+                              const link = myLinks.find(l => l.campaign_id === camp.id);
+                              if (!link) return null;
+                              const visibleUrl = buildTrackingUrl(link.code);
+                              return (
+                                <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    readOnly
+                                    value={visibleUrl}
+                                    onClick={(e) => e.currentTarget.select()}
+                                    title={visibleUrl}
+                                    className="w-full bg-transparent text-[10px] font-mono font-semibold text-slate-700 focus:outline-none select-all"
+                                  />
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       );
@@ -2902,32 +2937,52 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                 const isRejected = app?.status === 'rejected';
 
                 if (isApproved) {
+                  const link = myLinks.find(l => l.campaign_id === selectedCampaignForModal.id);
+                  const visibleUrl = link ? buildTrackingUrl(link.code) : null;
                   return (
-                    <>
-                      <div className="text-[10px] font-bold text-slate-500 font-sans">You are partnered.</div>
-                      <button 
-                        onClick={async () => {
-                          const link = myLinks.find(l => l.campaign_id === selectedCampaignForModal.id);
-                          if (link) {
-                            handleCopyLink(link.code);
-                          } else {
-                            try {
-                              toast.loading('Generating tracking link...', { id: `gen-modal-${selectedCampaignForModal.id}` });
-                              const newLink = await generateAffiliateLink(profile.id, selectedCampaignForModal.id);
-                              toast.success('Link generated and copied!', { id: `gen-modal-${selectedCampaignForModal.id}` });
-                              const trackingUrl = buildTrackingUrl(newLink.code);
-                              navigator.clipboard.writeText(trackingUrl);
-                              loadData();
-                            } catch (e: any) {
-                              toast.error(e.message || 'Failed to generate link.', { id: `gen-modal-${selectedCampaignForModal.id}` });
+                    <div className="w-full space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 font-sans">
+                          Your Tracking Link
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-600 font-sans">
+                          Partnered
+                        </span>
+                      </div>
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                        <input
+                          type="text"
+                          readOnly
+                          value={visibleUrl || 'Click Copy Tracking Link to generate your personal URL'}
+                          onClick={(e) => visibleUrl && e.currentTarget.select()}
+                          className={`flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:border-[#0052FF] ${
+                            visibleUrl ? 'text-slate-800 font-semibold select-all' : 'text-slate-400 italic'
+                          }`}
+                        />
+                        <button 
+                          onClick={async () => {
+                            if (link) {
+                              handleCopyLink(link.code);
+                            } else {
+                              try {
+                                toast.loading('Generating tracking link...', { id: `gen-modal-${selectedCampaignForModal.id}` });
+                                const newLink = await generateAffiliateLink(profile.id, selectedCampaignForModal.id);
+                                toast.success('Link generated and copied!', { id: `gen-modal-${selectedCampaignForModal.id}` });
+                                const trackingUrl = buildTrackingUrl(newLink.code);
+                                navigator.clipboard.writeText(trackingUrl);
+                                loadData();
+                              } catch (e: any) {
+                                toast.error(e.message || 'Failed to generate link.', { id: `gen-modal-${selectedCampaignForModal.id}` });
+                              }
                             }
-                          }
-                        }}
-                        className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-sm"
-                      >
-                        Copy Tracking Link
-                      </button>
-                    </>
+                          }}
+                          className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-sm inline-flex items-center justify-center gap-1.5 shrink-0"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>Copy Tracking Link</span>
+                        </button>
+                      </div>
+                    </div>
                   );
                 }
 
