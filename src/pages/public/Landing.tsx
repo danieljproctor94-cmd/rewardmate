@@ -18,6 +18,8 @@ import { useSEO } from '../../hooks/useSEO';
 import { getAdvertisers } from '../../lib/mockDatabase';
 import { PublicHeader } from '../../components/PublicHeader';
 import { PublicFooter } from '../../components/PublicFooter';
+import { HeroIntegrationsStrip } from '../../components/HeroIntegrationsStrip';
+import { FounderIntroSection } from '../../components/FounderIntroSection';
 
 export default function Landing() {
   const [activeTab, setActiveTab] = useState<'publishers' | 'advertisers'>('publishers');
@@ -169,7 +171,7 @@ export default function Landing() {
 
       <main className="flex-1">
         {/* 1. LIGHT THEME HERO SECTION */}
-        <section className="relative pt-36 pb-20 sm:pt-40 sm:pb-24 md:pt-48 md:pb-28 overflow-hidden bg-gradient-to-b from-[#EEF4FF] via-[#F9FBFF] to-[#FAFAFA] text-[#020202] border-b border-slate-200/70">
+        <section className="relative pt-36 pb-16 sm:pt-40 sm:pb-20 md:pt-44 md:pb-24 overflow-hidden bg-gradient-to-b from-[#EEF4FF] via-[#F9FBFF] to-[#FAFAFA] text-[#020202] border-b border-slate-200/70">
           {/* Soft Light Radial Blue Glows */}
           <div className="absolute -top-20 left-0 w-[620px] h-[620px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-[0.08] blur-[90px] pointer-events-none" />
           <div className="absolute top-[18%] right-0 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,#38BDF8_0%,transparent_70%)] opacity-[0.14] blur-[95px] pointer-events-none" />
@@ -258,6 +260,12 @@ export default function Landing() {
             </div>
           </div>
         </section>
+
+        {/* 1B. PLATFORM INTEGRATIONS STRIP (MadeFine style) */}
+        <HeroIntegrationsStrip />
+
+        {/* 1C. FOUNDER INTRO SECTION (Daniel Proctor) */}
+        <FounderIntroSection />
 
         {/* 2. PARTNER BRANDS STRIP (SWD 6-column tile strip) */}
         <section id="brands" className="pt-12">
