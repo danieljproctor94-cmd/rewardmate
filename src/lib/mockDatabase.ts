@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import type { Profile } from '../contexts/AuthContext';
+import { resolveBrandLogo } from './favicon';
 
 export interface Campaign {
   id: string;
@@ -139,9 +140,10 @@ export const getCampaigns = async (): Promise<Campaign[]> => {
     const profiles = JSON.parse(localStorage.getItem('rewardmate_mock_profiles') || '[]');
     return campaigns.map(c => {
       const adv = profiles.find((p: any) => p.id === c.advertiser_id);
+      const resolvedLogo = resolveBrandLogo(adv?.avatar_url || c.logo_url, adv?.website || c.landing_page_url);
       return {
         ...c,
-        logo_url: adv?.avatar_url || c.logo_url || c.name.charAt(0).toUpperCase(),
+        logo_url: resolvedLogo || c.name.charAt(0).toUpperCase(),
         advertiser_name: adv?.business_name || adv?.full_name || 'Partner Brand'
       };
     });
@@ -149,7 +151,7 @@ export const getCampaigns = async (): Promise<Campaign[]> => {
   try {
     const { data, error } = await supabase
       .from('campaigns')
-      .select('*, profiles:advertiser_id(avatar_url, business_name, full_name)')
+      .select('*, profiles:advertiser_id(avatar_url, business_name, full_name, website)')
       .order('created_at', { ascending: false });
       
     if (error) throw error;
@@ -159,7 +161,11 @@ export const getCampaigns = async (): Promise<Campaign[]> => {
       const matchedMock = DEFAULT_CAMPAIGNS.find(c => c.name.toLowerCase() === camp.name.toLowerCase());
       const advOverride = overrides[camp.advertiser_id];
       const adv = camp.profiles;
-      const logoUrl = advOverride?.avatar_url || adv?.avatar_url || (matchedMock ? matchedMock.logo_url : camp.name.charAt(0).toUpperCase());
+      const manualAvatar = advOverride?.avatar_url || adv?.avatar_url;
+      const brandWebsite = advOverride?.website || adv?.website || camp.landing_page_url;
+      const logoUrl =
+        resolveBrandLogo(manualAvatar, brandWebsite) ||
+        (matchedMock ? matchedMock.logo_url : camp.name.charAt(0).toUpperCase());
       const advertiserName = advOverride?.business_name || advOverride?.full_name || adv?.business_name || adv?.full_name || 'Partner Brand';
       
       if (matchedMock) {
@@ -527,13 +533,34 @@ export const getAffiliateLinks = async (publisherId: string): Promise<AffiliateL
   return data || [];
 };
 
+const toRefToken = (value: string, maxLen = 20): string => {
+  return value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, maxLen)
+    .replace(/_+$/g, '');
+};
+
 export const generateAffiliateLink = async (publisherId: string, campaignId: string): Promise<AffiliateLink> => {
-  const code = `RM_${publisherId.substring(5, 9)}_${campaignId.substring(9, 13)}_${Math.random().toString(36).substring(2, 6)}`.toUpperCase();
-  
   if (!isSupabaseConfigured) {
     const links = getStored(LINKS_KEY, DEFAULT_LINKS);
     const existing = links.find(l => l.publisher_id === publisherId && l.campaign_id === campaignId);
     if (existing) return existing;
+
+    const profiles = JSON.parse(localStorage.getItem('rewardmate_mock_profiles') || '[]');
+    const pub = profiles.find((p: any) => p.id === publisherId);
+    const campaigns = getStored(CAMPAIGNS_KEY, DEFAULT_CAMPAIGNS);
+    const camp = campaigns.find(c => c.id === campaignId);
+    const adv = camp ? profiles.find((p: any) => p.id === camp.advertiser_id) : null;
+
+    const pubToken = toRefToken(pub?.business_name || '', 20) || publisherId.substring(5, 9).toUpperCase();
+    const campToken = toRefToken(adv?.business_name || camp?.name || '', 14) || campaignId.substring(0, 6).toUpperCase();
+    let code = `RM_${pubToken}_${campToken}`;
+    if (links.some(l => l.code.toLowerCase() === code.toLowerCase())) {
+      code = `${code}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    }
 
     const newLink: AffiliateLink = {
       id: `link-${Date.now()}`,
@@ -545,6 +572,51 @@ export const generateAffiliateLink = async (publisherId: string, campaignId: str
     setStored(LINKS_KEY, [...links, newLink]);
     return newLink;
   }
+
+  // Return existing link if already generated for this publisher + campaign
+  const { data: existingLink } = await supabase
+    .from('affiliate_links')
+    .select('*')
+    .eq('publisher_id', publisherId)
+    .eq('campaign_id', campaignId)
+    .maybeSingle();
+  if (existingLink) return existingLink;
+
+  // Resolve publisher's business_name (not personal contact name) + brand/campaign token
+  const [{ data: pubProfile }, { data: campRow }] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('business_name')
+      .eq('id', publisherId)
+      .maybeSingle(),
+    supabase
+      .from('campaigns')
+      .select('name, advertiser:profiles!campaigns_advertiser_id_fkey(business_name)')
+      .eq('id', campaignId)
+      .maybeSingle(),
+  ]);
+
+  const pubBizName = (pubProfile?.business_name || '').trim();
+  if (!pubBizName) {
+    throw new Error('Please set your Business Name in Account Settings before generating a tracking link.');
+  }
+
+  const advBizName = (campRow as any)?.advertiser?.business_name || campRow?.name || '';
+  const pubToken = toRefToken(pubBizName, 20);
+  const campToken = toRefToken(advBizName, 14) || campaignId.substring(0, 6).toUpperCase();
+  const baseCode = `RM_${pubToken}_${campToken}`;
+
+  // Ensure uniqueness if another link already uses the same code
+  const { data: conflict } = await supabase
+    .from('affiliate_links')
+    .select('id')
+    .eq('code', baseCode)
+    .maybeSingle();
+
+  const code = conflict
+    ? `${baseCode}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`
+    : baseCode;
+
   const { data, error } = await supabase
     .from('affiliate_links')
     .insert({ publisher_id: publisherId, campaign_id: campaignId, code })
@@ -837,7 +909,7 @@ export const getMessages = async (userId: string): Promise<Message[]> => {
         subject: 'Welcome to Reward Mate Australia!',
         body: 'Welcome to Reward Mate Australia! Your publisher application has been approved. Start building links, generating clicks, and earning commissions!',
         read: false,
-        created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString() // 1 day ago
+        created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString()
       };
       messages.push(welcomeMsg);
       localStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
@@ -848,25 +920,96 @@ export const getMessages = async (userId: string): Promise<Message[]> => {
       .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   }
 
-  try {
+  // Paginate in 1,000-row batches so full permanent chat history is always loaded
+  const allRows: Message[] = [];
+  const pageSize = 1000;
+  let from = 0;
+
+  while (true) {
     const { data, error } = await supabase
       .from('messages')
-      .select('*')
+      .select('id, sender_id, sender_name, receiver_id, receiver_name, subject, body, read, created_at')
       .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
-      .order('created_at', { ascending: true });
+      .order('created_at', { ascending: true })
+      .range(from, from + pageSize - 1);
 
-    if (error) throw error;
-    return data || [];
-  } catch (err) {
-    console.warn('Supabase messages query failed, using localStorage backup:', err);
+    if (error) {
+      console.error('Supabase messages query failed:', error);
+      throw error;
+    }
+
+    const batch = (data || []) as Message[];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return allRows;
+};
+
+export const markConversationRead = async (userId: string, contactId: string): Promise<void> => {
+  if (!isSupabaseConfigured) {
     const messages: Message[] = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-    return messages
-      .filter(m => m.sender_id === userId || m.receiver_id === userId)
-      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const updated = messages.map((m) =>
+      m.sender_id === contactId && m.receiver_id === userId && !m.read ? { ...m, read: true } : m
+    );
+    localStorage.setItem(MESSAGES_KEY, JSON.stringify(updated));
+    return;
+  }
+
+  const { error } = await supabase
+    .from('messages')
+    .update({ read: true })
+    .eq('sender_id', contactId)
+    .eq('receiver_id', userId)
+    .eq('read', false);
+
+  if (error) {
+    console.warn('Failed to mark conversation as read:', error.message);
   }
 };
 
+export const subscribeToUserMessages = (
+  userId: string,
+  onChange: () => void
+): (() => void) => {
+  if (!isSupabaseConfigured || !userId) return () => {};
+
+  const channel = supabase
+    .channel(`messages-live-${userId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'messages',
+        filter: `receiver_id=eq.${userId}`,
+      },
+      () => onChange()
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'messages',
+        filter: `sender_id=eq.${userId}`,
+      },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+};
+
 export const sendMessage = async (msg: Omit<Message, 'id' | 'created_at' | 'read'>): Promise<Message> => {
+  const cleanBody = (msg.body || '').trim();
+  if (!cleanBody) {
+    throw new Error('Message cannot be empty.');
+  }
+
   // Validate sender and receiver roles to prevent messaging between restricted roles (e.g. affiliate to affiliate or brand to brand)
   let senderRole = '';
   let receiverRole = '';
@@ -904,35 +1047,42 @@ export const sendMessage = async (msg: Omit<Message, 'id' | 'created_at' | 'read
     }
   }
 
-  const newMsg: Message = {
-    ...msg,
-    id: `msg-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+  const generatedId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `msg-${crypto.randomUUID()}`
+      : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const payload = {
+    id: generatedId,
+    sender_id: msg.sender_id,
+    sender_name: msg.sender_name || 'User',
+    receiver_id: msg.receiver_id,
+    receiver_name: msg.receiver_name || 'Partner',
+    subject: msg.subject || 'Direct Message',
+    body: cleanBody,
     read: false,
-    created_at: new Date().toISOString()
   };
 
   if (!isSupabaseConfigured) {
+    const localMsg: Message = { ...payload, created_at: new Date().toISOString() };
     const messages: Message[] = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-    messages.push(newMsg);
+    messages.push(localMsg);
     localStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
-    return newMsg;
+    return localMsg;
   }
 
-  try {
-    const { data, error } = await supabase
-      .from('messages')
-      .insert(newMsg)
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  } catch (err) {
-    console.warn('Supabase messages send failed, using localStorage backup:', err);
-    const messages: Message[] = JSON.parse(localStorage.getItem(MESSAGES_KEY) || '[]');
-    messages.push(newMsg);
-    localStorage.setItem(MESSAGES_KEY, JSON.stringify(messages));
-    return newMsg;
+  // Always persist directly to Supabase — never silently drop into localStorage
+  const { data, error } = await supabase
+    .from('messages')
+    .insert(payload)
+    .select('id, sender_id, sender_name, receiver_id, receiver_name, subject, body, read, created_at')
+    .single();
+
+  if (error) {
+    console.error('Supabase message insert failed:', error);
+    throw new Error(error.message || 'Could not save message to server. Please try again.');
   }
+  return data as Message;
 };
 
 export const getAllAffiliateLinks = async (): Promise<AffiliateLink[]> => {
@@ -1298,9 +1448,15 @@ export const deleteBrandCreative = async (id: string): Promise<void> => {
 };
 
 export const getAdvertisers = async (): Promise<Profile[]> => {
+  const withDefaultFavicon = (list: any[]): Profile[] =>
+    list.map((p) => ({
+      ...p,
+      avatar_url: resolveBrandLogo(p.avatar_url, p.website),
+    }));
+
   if (!isSupabaseConfigured) {
     const profiles = JSON.parse(localStorage.getItem('rewardmate_mock_profiles') || '[]');
-    return profiles.filter((p: any) => p.user_type === 'advertiser');
+    return withDefaultFavicon(profiles.filter((p: any) => p.user_type === 'advertiser'));
   }
   try {
     const { data, error } = await supabase
@@ -1308,11 +1464,11 @@ export const getAdvertisers = async (): Promise<Profile[]> => {
       .select('*')
       .eq('user_type', 'advertiser');
     if (error) throw error;
-    return data || [];
+    return withDefaultFavicon(data || []);
   } catch (err) {
     console.error('Error fetching advertisers from Supabase:', err);
     const profiles = JSON.parse(localStorage.getItem('rewardmate_mock_profiles') || '[]');
-    return profiles.filter((p: any) => p.user_type === 'advertiser');
+    return withDefaultFavicon(profiles.filter((p: any) => p.user_type === 'advertiser'));
   }
 };
 

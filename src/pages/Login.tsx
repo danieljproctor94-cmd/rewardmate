@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Layers, Mail, Lock, User, Briefcase, Eye, EyeOff } from 'lucide-react';
+import { Layers, Mail, Lock, User, Briefcase, Eye, EyeOff, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getLandingUrl } from '../lib/domain';
 import { useSEO } from '../hooks/useSEO';
@@ -16,6 +16,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [businessName, setBusinessName] = useState('');
   const [role, setRole] = useState<'advertiser' | 'publisher'>('publisher');
 
   useSEO({
@@ -64,15 +65,17 @@ export default function Login() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password || (isRegister && !fullName)) {
-      toast.error('Please fill in all required fields.');
+    if (!email || !password || (isRegister && (!fullName.trim() || !businessName.trim()))) {
+      toast.error('Please fill in all required fields including your Business Name.');
       return;
     }
 
     setLoading(true);
     try {
       if (isRegister) {
-        await signUp(email, password, fullName, role);
+        await signUp(email, password, fullName.trim(), role, {
+          business_name: businessName.trim(),
+        });
         if (isMock) {
           toast.success('Registration successful! Redirecting to dashboard...');
           navigate('/dashboard');
@@ -199,7 +202,7 @@ export default function Login() {
               <>
                 {/* Full name field */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#3F3F3F]">Full Name</label>
+                  <label className="text-xs font-semibold text-[#3F3F3F]">Full Name <span className="text-rose-500">*</span></label>
                   <div className="relative">
                     <User className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#3F3F3F]" />
                     <input 
@@ -211,6 +214,23 @@ export default function Login() {
                       required
                     />
                   </div>
+                </div>
+
+                {/* Business name field (required — used for affiliate ref) */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#3F3F3F]">Business Name <span className="text-rose-500">*</span></label>
+                  <div className="relative">
+                    <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#3F3F3F]" />
+                    <input 
+                      type="text" 
+                      placeholder="e.g. Student Wow Deals"
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 pl-11 pr-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                      required
+                    />
+                  </div>
+                  <p className="text-[11px] text-[#3F3F3F]/80 pl-2">Used to generate your personal affiliate referral links.</p>
                 </div>
 
                 {/* Role Switcher */}

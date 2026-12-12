@@ -318,6 +318,84 @@ export default {
       });
     }
 
+    // 1B. Website Favicon Resolver: GET /api/favicon?url=https://example.com
+    if (pathname === '/api/favicon' && request.method === 'GET') {
+      const rawUrl = (url.searchParams.get('url') || '').trim();
+      if (!rawUrl) {
+        return Response.json({ ok: false, error: 'Missing url parameter' }, { status: 400, headers: CORS_HEADERS });
+      }
+      let target: URL;
+      try {
+        target = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+      } catch {
+        return Response.json({ ok: false, error: 'Invalid URL' }, { status: 400, headers: CORS_HEADERS });
+      }
+
+      const host = target.hostname.toLowerCase();
+      // Basic SSRF protection: block localhost/private IPs and non-http(s)
+      if (
+        (target.protocol !== 'http:' && target.protocol !== 'https:') ||
+        !host.includes('.') ||
+        host === 'localhost' ||
+        /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|::1|fc|fd)/.test(host)
+      ) {
+        return Response.json({ ok: false, error: 'Disallowed host' }, { status: 400, headers: CORS_HEADERS });
+      }
+
+      const fallbackFavicon = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host.replace(/^www\./, ''))}&sz=128`;
+      try {
+        const res = await fetch(target.origin, {
+          redirect: 'follow',
+          headers: { 'User-Agent': 'RewardMateBot/1.0 (+https://rewardmate.com.au)' },
+          signal: AbortSignal.timeout(4500),
+        });
+        if (res.ok) {
+          const html = (await res.text()).slice(0, 65000);
+          const linkTags = html.match(/<link\b[^>]*>/gi) || [];
+          const candidates: Array<{ href: string; score: number }> = [];
+
+          for (const tag of linkTags) {
+            const relMatch = tag.match(/\brel\s*=\s*["']([^"']+)["']/i);
+            const hrefMatch = tag.match(/\bhref\s*=\s*["']([^"']+)["']/i);
+            if (!relMatch || !hrefMatch) continue;
+            const rel = relMatch[1].toLowerCase();
+            if (!/\b(icon|shortcut icon|apple-touch-icon)\b/.test(rel)) continue;
+
+            const sizesMatch = tag.match(/\bsizes\s*=\s*["'](\d+)x\d+["']/i);
+            const sizeVal = sizesMatch ? Number(sizesMatch[1]) : 0;
+            let score = sizeVal;
+            if (rel.includes('apple-touch-icon')) score += 150;
+            if (hrefMatch[1].toLowerCase().endsWith('.png')) score += 40;
+            if (hrefMatch[1].toLowerCase().endsWith('.svg')) score += 30;
+
+            try {
+              const resolved = new URL(hrefMatch[1], res.url || target.origin).toString();
+              if (resolved.startsWith('http://') || resolved.startsWith('https://')) {
+                candidates.push({ href: resolved, score });
+              }
+            } catch {
+              // ignore malformed href
+            }
+          }
+
+          if (candidates.length > 0) {
+            candidates.sort((a, b) => b.score - a.score);
+            return Response.json(
+              { ok: true, favicon_url: candidates[0].href, source: 'site_html' },
+              { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'public, max-age=86400' } }
+            );
+          }
+        }
+      } catch {
+        // fallback cleanly below
+      }
+
+      return Response.json(
+        { ok: true, favicon_url: fallbackFavicon, source: 'fallback' },
+        { status: 200, headers: { ...CORS_HEADERS, 'Cache-Control': 'public, max-age=86400' } }
+      );
+    }
+
     // 2. S2S & Pixel Conversion Postback Endpoint: GET or POST /api/postback (or /postback on click host)
     const isPostbackPath = pathname === '/api/postback' || (isClickHost && pathname === '/postback');
     if (isPostbackPath && (request.method === 'GET' || request.method === 'POST')) {

@@ -4,7 +4,7 @@ import { supabase } from '../supabaseClient';
 import { 
   getCampaigns, getAffiliateLinks, generateAffiliateLink, 
   getClicks, getConversions,
-  getMessages, sendMessage, getProgramApplications, createProgramApplication
+  getMessages, sendMessage, markConversationRead, subscribeToUserMessages, getProgramApplications, createProgramApplication
 } from '../lib/mockDatabase';
 import type { Campaign, AffiliateLink, Click, Conversion, ProgramApplication } from '../lib/mockDatabase';
 import { toast } from 'sonner';
@@ -28,6 +28,7 @@ import { PublisherCreativesTab } from '../components/publisher/PublisherCreative
 import { PublisherOpportunitiesTab } from '../components/publisher/PublisherOpportunitiesTab';
 import { PublisherReportingTab } from '../components/publisher/PublisherReportingTab';
 import { AskAiDrawer } from '../components/AskAiDrawer';
+import { MessagesChatPanel } from '../components/MessagesChatPanel';
 
 export const formatUserId = (id: string | undefined): string => {
   if (!id) return '';
@@ -187,6 +188,9 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
     e.preventDefault();
     setSaveLoading(true);
     try {
+      if (!settingsBusinessName.trim()) {
+        throw new Error('Business Name is required (used for your affiliate referral links).');
+      }
       if (settingsPayoutMethod === 'paypal') {
         if (!settingsPaypalEmail) {
           throw new Error('Please enter your PayPal email address.');
@@ -463,7 +467,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
   const [contacts, setContacts] = useState<any[]>([]);
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
   const [newMessageText, setNewMessageText] = useState('');
-  const [searchContactText, setSearchContactText] = useState('');
+  const [sendingMessage, setSendingMessage] = useState(false);
 
   const loadMessages = async () => {
     try {
@@ -498,31 +502,48 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
   };
 
   useEffect(() => {
-    if (activeTab === 'messages') {
+    if (!profile?.id) return;
+    loadMessages();
+    const unsubscribe = subscribeToUserMessages(profile.id, () => {
       loadMessages();
-      const interval = setInterval(loadMessages, 3000);
-      return () => clearInterval(interval);
-    }
-  }, [activeTab, profile.id, selectedContact]);
+    });
+    const interval = setInterval(loadMessages, 10000);
+    return () => {
+      unsubscribe();
+      clearInterval(interval);
+    };
+  }, [profile.id]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessageText.trim() || !selectedContact) return;
+    if (!newMessageText.trim() || !selectedContact || sendingMessage) return;
 
+    setSendingMessage(true);
     try {
-      await sendMessage({
+      const saved = await sendMessage({
         sender_id: profile.id,
-        sender_name: profile.full_name || profile.email,
+        sender_name: profile.business_name || profile.full_name || profile.email,
         receiver_id: selectedContact.id,
-        receiver_name: selectedContact.full_name || selectedContact.email,
-        subject: `Message to ${selectedContact.full_name || selectedContact.email}`,
-        body: newMessageText
+        receiver_name: selectedContact.business_name || selectedContact.full_name || selectedContact.email,
+        subject: `Message to ${selectedContact.business_name || selectedContact.full_name || selectedContact.email}`,
+        body: newMessageText.trim()
       });
+      setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
       setNewMessageText('');
-      loadMessages();
-    } catch (err) {
-      toast.error('Failed to send message.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save message. Please try again.');
+    } finally {
+      setSendingMessage(false);
     }
+  };
+
+  const handleMarkThreadRead = async (contactId: string) => {
+    await markConversationRead(profile.id, contactId);
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.sender_id === contactId && m.receiver_id === profile.id ? { ...m, read: true } : m
+      )
+    );
   };
 
   // Real Database Metrics calculations
@@ -1785,7 +1806,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                                               }
                                             }
                                           }}
-                                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded border border-emerald-700 flex items-center gap-1 w-fit text-[10px] cursor-pointer transition-colors shadow-sm shrink-0"
+                                          className="bg-[#0052FF] hover:bg-[#003ECC] text-white font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 w-fit text-[10px] cursor-pointer transition-colors shadow-sm shrink-0"
                                         >
                                           <Copy className="h-3 w-3" /> {visibleUrl ? 'Copy' : 'Copy Link'}
                                         </button>
@@ -1879,7 +1900,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                                       }
                                     }
                                   }}
-                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-[10px] flex items-center gap-1 cursor-pointer transition-colors shadow-sm shrink-0"
+                                  className="bg-[#0052FF] hover:bg-[#003ECC] text-white font-bold px-3.5 py-1.5 rounded-full text-[10px] flex items-center gap-1 cursor-pointer transition-colors shadow-sm shrink-0"
                                 >
                                   <Copy className="h-3.5 w-3.5" /> Copy Link
                                 </button>
@@ -2333,181 +2354,20 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
 
           {/* TAB 6: MESSAGES SECTION */}
           {activeTab === 'messages' && (
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden h-[550px] flex animate-in fade-in duration-300">
-              
-               {/* Left Panel: Contacts list */}
-              <div className={`w-full md:w-80 border-r border-slate-100 flex flex-col h-full bg-slate-50/30 shrink-0 ${selectedContact ? 'hidden md:flex' : 'flex'}`}>
-                {/* Search Bar */}
-                <div className="p-4 border-b border-slate-100">
-                  <div className="relative">
-                    <input 
-                      type="text" 
-                      placeholder="Search partner brands..."
-                      value={searchContactText}
-                      onChange={(e) => setSearchContactText(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl h-10 px-3.5 pl-9 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0052FF] transition-all font-sans"
-                    />
-                    <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Contacts Stream */}
-                <div className="flex-1 overflow-y-auto p-2 space-y-1 no-scrollbar">
-                  {contacts.filter(c => (c.full_name || c.email).toLowerCase().includes(searchContactText.toLowerCase())).length === 0 ? (
-                    <div className="text-center py-12 text-xs text-slate-400 font-sans font-semibold">No contacts found.</div>
-                  ) : (
-                    contacts.filter(c => (c.full_name || c.email).toLowerCase().includes(searchContactText.toLowerCase())).map((c) => {
-                      const isSelected = selectedContact?.id === c.id;
-                      const cInitials = (c.full_name || c.email).split(' ').map((w: string) => w[0]).join('').substring(0, 2).toUpperCase();
-                      const lastMessage = messages
-                        .filter(m => (m.sender_id === profile.id && m.receiver_id === c.id) || (m.sender_id === c.id && m.receiver_id === profile.id))
-                        .pop();
-
-                      return (
-                        <div 
-                          key={c.id}
-                          onClick={() => setSelectedContact(c)}
-                          className={`flex items-center space-x-3 p-3 rounded-xl cursor-pointer transition-all ${
-                            isSelected 
-                              ? 'bg-[#0052FF]/5 border border-[#0052FF]/10 text-[#0052FF]' 
-                              : 'hover:bg-slate-50 border border-transparent text-slate-700'
-                          }`}
-                        >
-                          {c.avatar_url ? (
-                            <img src={c.avatar_url} className="h-9 w-9 rounded-xl object-cover shrink-0 border border-slate-200 shadow-sm" alt="" />
-                          ) : (
-                            <div className={`h-9 w-9 rounded-xl bg-gradient-to-br from-slate-200 to-slate-300 text-slate-755 flex items-center justify-center font-extrabold text-xs shadow-sm uppercase ${
-                              isSelected ? 'from-[#0052FF] to-blue-600 text-white' : ''
-                            }`}>
-                              {cInitials}
-                            </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <h4 className="text-xs font-bold truncate font-sans">{c.full_name || c.email}</h4>
-                              {lastMessage && (
-                                <span className="text-[8px] text-slate-400 font-medium">
-                                  {new Date(lastMessage.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[10px] text-slate-400 truncate font-sans font-medium mt-0.5">
-                              {lastMessage ? lastMessage.body : 'Start a new conversation'}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Right Panel: Chat Thread */}
-              <div className={`flex-1 flex flex-col h-full bg-white ${selectedContact ? 'flex' : 'hidden md:flex'}`}>
-                {selectedContact ? (
-                  <>
-                    {/* Thread Header */}
-                    <div className="px-6 py-4 border-b border-slate-100 flex items-center bg-slate-50/20">
-                      {/* Back button for mobile */}
-                      <button 
-                        type="button"
-                        onClick={() => setSelectedContact(null)}
-                        className="md:hidden p-1 mr-2.5 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                        title="Back to contacts"
-                      >
-                        <ChevronLeft className="h-5 w-5" />
-                      </button>
-                      <div className="flex items-center space-x-3">
-                        <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#0052FF] to-blue-600 text-white flex items-center justify-center font-extrabold text-xs shadow-sm uppercase">
-                          {(selectedContact.full_name || selectedContact.email).split(' ').map((w: string) => w[0]).join('').substring(0, 2).toUpperCase()}
-                        </div>
-                        <div>
-                          <h3 className="text-xs font-extrabold text-slate-800 leading-none mb-0.5">{selectedContact.full_name || selectedContact.email}</h3>
-                          <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">{selectedContact.user_type}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Messages Body */}
-                    <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50/10 no-scrollbar">
-                      {messages.filter(m => (m.sender_id === profile.id && m.receiver_id === selectedContact.id) || (m.sender_id === selectedContact.id && m.receiver_id === profile.id)).length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-2">
-                          <Mail className="h-8 w-8 text-slate-300" />
-                          <p className="text-xs font-bold font-sans">No messages yet. Send a message to start partnership chat!</p>
-                        </div>
-                      ) : (
-                        messages.filter(m => (m.sender_id === profile.id && m.receiver_id === selectedContact.id) || (m.sender_id === selectedContact.id && m.receiver_id === profile.id)).map((m) => {
-                          const isMe = m.sender_id === profile.id;
-                          return (
-                            <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} w-full space-y-1`}>
-                              <div className="flex items-center space-x-1.5 text-[9px] font-bold text-slate-500 select-none">
-                                {isMe ? (
-                                  <>
-                                    <span>{profile.full_name || 'Me'}</span>
-                                    {profile.avatar_url ? (
-                                      <img src={profile.avatar_url} className="h-4 w-4 rounded-full object-cover shrink-0 border border-slate-200" alt="" />
-                                    ) : (
-                                      <div className="h-4 w-4 rounded-full bg-blue-50 text-[#0052FF] flex items-center justify-center font-extrabold text-[8px] border border-blue-100 shrink-0">
-                                        {(profile.full_name || 'Me').charAt(0).toUpperCase()}
-                                      </div>
-                                    )}
-                                  </>
-                                ) : (
-                                  <>
-                                    {selectedContact.avatar_url ? (
-                                      <img src={selectedContact.avatar_url} className="h-4 w-4 rounded-full object-cover shrink-0 border border-slate-200" alt="" />
-                                    ) : (
-                                      <div className="h-4 w-4 rounded-full bg-blue-50 text-[#0052FF] flex items-center justify-center font-extrabold text-[8px] border border-blue-100 shrink-0">
-                                        {(selectedContact.business_name || selectedContact.full_name || selectedContact.email).charAt(0).toUpperCase()}
-                                      </div>
-                                    )}
-                                    <span>{selectedContact.business_name || selectedContact.full_name || selectedContact.email}</span>
-                                  </>
-                                )}
-                              </div>
-                              <div className={`max-w-[70%] rounded-2xl px-4 py-3 text-xs shadow-sm leading-relaxed ${
-                                isMe 
-                                  ? 'bg-[#0052FF] text-white rounded-tr-none' 
-                                  : 'bg-slate-100 text-slate-800 rounded-tl-none border border-slate-150'
-                              }`}>
-                                <p className="font-sans font-medium">{m.body}</p>
-                                <div className={`text-[8px] mt-1 font-semibold ${isMe ? 'text-blue-200 text-right' : 'text-slate-400'}`}>
-                                  {new Date(m.created_at).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {/* Text Input area */}
-                    <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-100 flex items-center space-x-3 bg-white">
-                      <input 
-                        type="text" 
-                        placeholder="Type your message here..."
-                        value={newMessageText}
-                        onChange={(e) => setNewMessageText(e.target.value)}
-                        className="flex-1 bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all font-sans"
-                      />
-                      <button 
-                        type="submit"
-                        className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold h-11 px-5 rounded-xl text-xs transition-colors flex items-center justify-center cursor-pointer shadow-sm shadow-blue-500/10"
-                      >
-                        Send
-                      </button>
-                    </form>
-                  </>
-                ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center text-slate-400 space-y-2">
-                    <Mail className="h-10 w-10 text-slate-300" />
-                    <p className="text-xs font-bold font-sans">Select a partner brand to view conversation.</p>
-                  </div>
-                )}
-              </div>
-            </div>
+            <MessagesChatPanel
+              currentUser={profile}
+              contacts={contacts}
+              messages={messages}
+              selectedContact={selectedContact}
+              onSelectContact={setSelectedContact}
+              newMessageText={newMessageText}
+              onNewMessageTextChange={setNewMessageText}
+              onSendMessage={handleSendMessage}
+              sending={sendingMessage}
+              onMarkRead={handleMarkThreadRead}
+              emptyContactsText="No partner brands or support contacts found yet."
+              emptySelectionText="Select a partner brand or Reward Mate Admin to view full message history."
+            />
           )}
 
           {/* TAB 7: ACCOUNT SETTINGS SECTION */}
@@ -2589,14 +2449,18 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Business Name</label>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Business Name <span className="text-rose-500">*</span>
+                    </label>
                     <input 
                       type="text"
                       value={settingsBusinessName}
                       onChange={(e) => setSettingsBusinessName(e.target.value)}
-                      placeholder="e.g. Connor Marketing Ltd"
+                      placeholder="e.g. Student Wow Deals"
+                      required
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
                     />
+                    <span className="text-[9px] text-slate-400 font-semibold block mt-1">Required — used as your affiliate ref on tracking links.</span>
                   </div>
 
                   <div className="space-y-1">
@@ -2976,7 +2840,7 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                               }
                             }
                           }}
-                          className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-sm inline-flex items-center justify-center gap-1.5 shrink-0"
+                          className="px-5 py-2.5 bg-[#0052FF] hover:bg-[#003ECC] text-white rounded-full text-xs font-bold transition-all cursor-pointer shadow-sm inline-flex items-center justify-center gap-1.5 shrink-0"
                         >
                           <Copy className="h-3.5 w-3.5" />
                           <span>Copy Tracking Link</span>

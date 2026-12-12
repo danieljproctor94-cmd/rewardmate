@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { getLandingUrl } from '../lib/domain';
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
+import { fetchWebsiteFaviconUrl } from '../lib/favicon';
 
 export default function AdvertiserRegister() {
   const { signUp } = useAuth();
@@ -103,10 +104,13 @@ export default function AdvertiserRegister() {
 
     setLoading(true);
     try {
+      const defaultFavicon = await fetchWebsiteFaviconUrl(websiteUrl);
+
       // Register through AuthContext
       await signUp(email, password, fullName, 'advertiser', {
         business_name: companyName,
         website: websiteUrl,
+        avatar_url: defaultFavicon || undefined,
         channels: category,
         traffic: monthlyBudget,
         contact_email: email,

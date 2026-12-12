@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
+import { resolveBrandLogo } from '../lib/favicon';
 import { toast } from 'sonner';
 
 export type UserType = 'advertiser' | 'publisher' | 'admin';
@@ -321,18 +322,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const localOverrides = JSON.parse(localStorage.getItem('rewardmate_supabase_profiles_override') || '{}');
       const userOverride = localOverrides[uid] || {};
 
+      const resolvedRole = profileData?.user_type || meta.user_type || 'publisher';
+      const resolvedWebsite = profileData?.website || meta.website || '';
+      const rawAvatar = profileData?.avatar_url || gmailAvatar || '';
+      const resolvedAvatar =
+        resolvedRole === 'advertiser'
+          ? resolveBrandLogo(rawAvatar, resolvedWebsite)
+          : rawAvatar;
+
       setProfile({
         id: uid,
         email: currentUser?.email || 'user@rewardmate.com.au',
         full_name: profileData?.full_name || meta.full_name || currentUser?.email?.split('@')[0] || 'User',
-        user_type: profileData?.user_type || meta.user_type || 'publisher',
+        user_type: resolvedRole,
         approval_status: 'approved',
         wallet_balance: 0.00,
         onboarding_completed: true,
         ...profileData,
-        avatar_url: profileData?.avatar_url || gmailAvatar || '',
+        avatar_url: resolvedAvatar,
         business_name: profileData?.business_name || meta.business_name || '',
-        website: profileData?.website || meta.website || '',
+        website: resolvedWebsite,
         channels: profileData?.channels || meta.channels || '',
         traffic: profileData?.traffic || meta.traffic || '',
         payout_method: profileData?.payout_method || meta.payout_method || null,

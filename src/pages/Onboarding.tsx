@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../supabaseClient';
+import { fetchWebsiteFaviconUrl } from '../lib/favicon';
 import { toast } from 'sonner';
 import { 
   LogOut, ClipboardList, Globe, BarChart3, Radio, FileCheck, AlertCircle 
@@ -25,6 +26,11 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
 
     setLoading(true);
     try {
+      const resolvedBrandAvatar =
+        isBrand && !profile?.avatar_url
+          ? await fetchWebsiteFaviconUrl(website)
+          : profile?.avatar_url || '';
+
       if (isMock) {
         // Mock update
         const storedProfiles = JSON.parse(localStorage.getItem('rewardmate_mock_profiles') || '[]');
@@ -34,6 +40,7 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
               ...p,
               business_name: businessName,
               website: website,
+              avatar_url: p.avatar_url || resolvedBrandAvatar || p.avatar_url,
               channels: channels,
               traffic: traffic,
               onboarding_completed: true,
@@ -51,17 +58,21 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
         // We save the details inside profiles table if the columns are set up, else fallback
         let saveError = null;
         try {
+          const updatePayload: Record<string, any> = {
+            approval_status: profile?.approval_status === 'approved' ? 'approved' : 'pending',
+            full_name: profile?.full_name || businessName,
+            business_name: businessName,
+            website: website,
+            channels: channels,
+            traffic: traffic,
+            onboarding_completed: true,
+          };
+          if (isBrand && !profile?.avatar_url && resolvedBrandAvatar) {
+            updatePayload.avatar_url = resolvedBrandAvatar;
+          }
           const { error } = await supabase
             .from('profiles')
-            .update({
-              approval_status: profile?.approval_status === 'approved' ? 'approved' : 'pending',
-              full_name: profile?.full_name || businessName,
-              business_name: businessName,
-              website: website,
-              channels: channels,
-              traffic: traffic,
-              onboarding_completed: true
-            } as any)
+            .update(updatePayload as any)
             .eq('id', profile?.id);
           if (error) {
             saveError = error;
@@ -182,16 +193,21 @@ export default function Onboarding({ onOnboardingComplete }: { onOnboardingCompl
         <form onSubmit={handleSubmit} className="space-y-4 text-sm text-[#3F3F3F]">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-[#3F3F3F]">
-              {isBrand ? 'Company or Brand Name' : 'Business or Brand Name'}
+              {isBrand ? 'Company or Brand Name' : 'Business or Brand Name'} <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
-              placeholder={isBrand ? "e.g. Mattel Shop" : "e.g. Woolworths Deals Blog"}
+              placeholder={isBrand ? "e.g. Mattel Shop" : "e.g. Student Wow Deals"}
               value={businessName}
               onChange={(e) => setBusinessName(e.target.value)}
               className="w-full bg-[#FAFAFA] border border-[#A2A2A2]/35 rounded-full h-11 px-4 text-sm text-[#181818] focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
               required
             />
+            {!isBrand && (
+              <p className="text-[11px] text-[#3F3F3F]/80 pl-2">
+                Required — used as your affiliate ref on tracking links.
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
