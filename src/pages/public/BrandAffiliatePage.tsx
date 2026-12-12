@@ -551,7 +551,7 @@ export default function BrandAffiliatePage() {
             </div>
 
             {/* Right Sidebar */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-36 space-y-5">
+            <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
               <div className="rounded-[9px] bg-white rm-card-shadow p-6 space-y-5">
                 <h3 className="font-bold text-[#020202] text-base">Program Details</h3>
 

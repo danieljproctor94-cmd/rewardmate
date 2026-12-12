@@ -40,7 +40,7 @@ export default function Terms() {
         <section className="pt-10">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Quick Menu */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-36">
+            <aside className="lg:col-span-4 lg:sticky lg:top-24">
               <div className="rounded-[9px] bg-white rm-card-shadow p-6 space-y-4">
                 <h3 className="font-bold text-base text-[#020202] flex items-center gap-2">
                   <FileText className="h-4 w-4 text-[#0052FF]" />

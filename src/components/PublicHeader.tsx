@@ -10,13 +10,6 @@ import {
   Menu,
   X,
   User,
-  Globe,
-  Briefcase,
-  TrendingUp,
-  Presentation,
-  Tag,
-  Shield,
-  Sparkles,
 } from 'lucide-react';
 import { getAppUrl } from '../lib/domain';
 import { RewardMateLogo } from './RewardMateLogo';
@@ -27,7 +20,6 @@ interface PublicHeaderProps {
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
   onSearchSubmit?: (query: string) => void;
-  showSubbar?: boolean;
 }
 
 export function PublicHeader({
@@ -35,7 +27,6 @@ export function PublicHeader({
   searchQuery,
   onSearchChange,
   onSearchSubmit,
-  showSubbar = true,
 }: PublicHeaderProps) {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
@@ -72,21 +63,10 @@ export function PublicHeader({
     }
   };
 
-  const subbarItems = [
-    { label: 'Australia', href: '/#brands', icon: Globe, isRegion: true },
-    { label: 'All Programs', href: '/#brands', icon: Sparkles },
-    { label: 'Advertisers', href: '/#solutions', icon: Briefcase },
-    { label: 'Publishers', href: '/#features', icon: TrendingUp },
-    { label: 'Agencies', href: '/#solutions', icon: Presentation },
-    { label: 'Pricing', href: '/#pricing', icon: Tag },
-    { label: 'FAQ', href: '/#faq', icon: HelpCircle },
-    { label: 'Who We Are', href: '/about', icon: Shield, active: activePath === 'about' },
-  ];
-
   return (
     <header className="sticky top-0 z-40 w-full font-sans">
-      {/* Row 1: Primary Brand Navigation Bar (SWD solid brand bar in RewardMate #0052FF) */}
-      <div className="bg-[#0052FF] text-white h-[68px]">
+      {/* Primary Brand Navigation Bar (SWD solid brand bar in RewardMate #0052FF) */}
+      <div className="bg-[#0052FF] text-white h-[68px] shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-3">
           {/* Left: Brand Wordmark */}
           <a
@@ -292,33 +272,6 @@ export function PublicHeader({
           </div>
         </div>
       </div>
-
-      {/* Row 2: Quick Category Subbar (SWD signature white chip bar with top inset shadow) */}
-      {showSubbar && (
-        <div className="bg-white border-b border-slate-200/80 rm-subbar-shadow">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-            <div className="flex items-center justify-start lg:justify-center gap-2.5 overflow-x-auto no-scrollbar">
-              {subbarItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    className={`inline-flex items-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-all shadow-2xs ${
-                      item.active
-                        ? 'border-[#0052FF] bg-[#0052FF]/[0.06] text-[#0052FF]'
-                        : 'border-[#A2A2A2]/30 bg-white text-[#020202] hover:border-[#0052FF]/45 hover:text-[#0052FF]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 text-[#0052FF] shrink-0" />
-                    <span>{item.label}</span>
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
