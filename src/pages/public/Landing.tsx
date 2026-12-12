@@ -19,7 +19,6 @@ import { getAdvertisers } from '../../lib/mockDatabase';
 import { PublicHeader } from '../../components/PublicHeader';
 import { PublicFooter } from '../../components/PublicFooter';
 import { HeroIntegrationsStrip } from '../../components/HeroIntegrationsStrip';
-import { FounderIntroSection } from '../../components/FounderIntroSection';
 
 export default function Landing() {
   const [activeTab, setActiveTab] = useState<'publishers' | 'advertisers'>('publishers');
@@ -738,9 +737,6 @@ export default function Landing() {
             </div>
           </div>
         </section>
-
-        {/* 6B. FOUNDER INTRO SECTION (Daniel Proctor) */}
-        <FounderIntroSection />
 
         {/* 7. FAQ SECTION */}
         <section id="faq" className="pt-14 pb-16">
