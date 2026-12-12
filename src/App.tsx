@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { isAppDomain } from './lib/domain';
 import { useAuth } from './contexts/AuthContext';
-import { getCampaigns, logClick } from './lib/mockDatabase';
+import { trackAffiliateClick } from './lib/networkApi';
 import { Toaster, toast } from 'sonner';
 
 import Landing from './pages/public/Landing';
@@ -91,6 +91,7 @@ export default function App() {
       <Routes>
         {/* Click Tracking Redirect handler */}
         <Route path="/click/:code" element={<ClickRedirect />} />
+        <Route path="/r/:code" element={<ClickRedirect />} />
 
         {/* Public Marketing Routes */}
         <Route path="/about" element={<About />} />
@@ -141,64 +142,77 @@ export default function App() {
 // ----------------------------------------------------
 function ClickRedirect() {
   const { code } = useParams<{ code: string }>();
+  const [searchParams] = useSearchParams();
   const [errorMsg, setErrorMsg] = useState('');
+  const [statusMsg, setStatusMsg] = useState('Verifying affiliate tracking link...');
 
   useEffect(() => {
     const performRedirect = async () => {
-      if (!code) return;
+      if (!code) {
+        setErrorMsg('Missing referral tracking code.');
+        return;
+      }
       try {
-        // Track the click in local/Supabase database
-        await logClick(code);
+        const sub1 = searchParams.get('sub1');
+        const sub2 = searchParams.get('sub2');
+        const deepUrl = searchParams.get('url');
 
-        // Fetch campaigns to find landing URL
-        const campaigns = await getCampaigns();
-        // Since myLinks has the code mapping, we simulate finding the link by looking up the codes
-        const codeClean = code.toUpperCase();
-        
-        // Mock token decoding (RM_{PUB_ID}_{CAMP_ID}_{RANDOM})
-        const segments = codeClean.split('_');
-        if (segments.length >= 3) {
-          // Attempt to find Campaign by matching the campaign segment
-          const allLinks = JSON.parse(localStorage.getItem('rewardmate_mock_links') || '[]');
-          const link = allLinks.find((l: any) => l.code.toUpperCase() === codeClean);
-          const campaign = campaigns.find(c => c.id === link?.campaign_id || c.id === 'campaign-1');
-          
-          if (campaign) {
-            toast.success(`Tracking click for ${campaign.name}... Redirecting!`);
-            setTimeout(() => {
-              window.location.replace(campaign.landing_page_url);
-            }, 1200);
-            return;
+        const result = await trackAffiliateClick(code, {
+          sub1,
+          sub2,
+          destinationUrl: deepUrl,
+        });
+
+        if (!result.ok || !result.redirect_url) {
+          setErrorMsg(result.error || 'This affiliate link could not be verified or is inactive.');
+          return;
+        }
+
+        // Persist first-party attribution cookie & localStorage backup for ITP resilience
+        if (result.click_id) {
+          const days = result.cookie_window_days || 30;
+          const expires = new Date(Date.now() + days * 864e5).toUTCString();
+          document.cookie = `rm_click_id=${encodeURIComponent(result.click_id)}; expires=${expires}; path=/; SameSite=Lax`;
+          try {
+            localStorage.setItem(
+              'rm_click_attribution',
+              JSON.stringify({ click_id: result.click_id, code, sub1, ts: Date.now() })
+            );
+          } catch {
+            // ignore storage errors
           }
         }
-        
-        // General fallback
-        toast.success(`Tracking link clicked! Redirecting to Reward Mate Australia...`);
+
+        setStatusMsg(`Redirecting you to ${result.campaign_name || 'partner merchant'}...`);
+        toast.success(`Referral tracked! Redirecting to ${result.campaign_name || 'merchant'}...`);
         setTimeout(() => {
-          window.location.replace('https://www.rewardmate.com.au');
-        }, 1500);
+          window.location.replace(result.redirect_url!);
+        }, 450);
       } catch (err: any) {
-        console.error(err);
-        setErrorMsg('Invalid tracking link token.');
+        console.error('Click tracking error:', err);
+        setErrorMsg(err?.message || 'Invalid tracking link token.');
       }
     };
 
     performRedirect();
-  }, [code]);
+  }, [code, searchParams]);
 
   return (
     <div className="flex flex-col justify-center items-center h-screen bg-[#FAFAFA] text-[#181818] font-sans p-6">
       <div className="bg-white rounded-[9px] rm-card-shadow p-8 sm:p-10 max-w-md w-full text-center">
         {errorMsg ? (
           <div className="space-y-3">
-            <div className="text-red-600 font-bold text-lg">Error: {errorMsg}</div>
-            <p className="text-[#3F3F3F] text-sm">This affiliate link could not be verified or has expired.</p>
+            <div className="text-red-600 font-bold text-lg">Link Unavailable</div>
+            <p className="text-[#3F3F3F] text-sm">{errorMsg}</p>
+            <a href="/" className="inline-flex rm-btn-primary px-6 py-2.5 text-sm mt-2">
+              Return to Reward Mate
+            </a>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="h-10 w-10 rounded-full border-4 border-[#0052FF]/20 border-t-[#0052FF] animate-spin mx-auto"></div>
-            <div className="text-base font-bold text-[#0052FF]">Tracking Referral Click...</div>
-            <p className="text-[#3F3F3F] text-sm">You are being redirected to our sponsor on a secure connection.</p>
+            <div className="text-base font-bold text-[#0052FF]">{statusMsg}</div>
+            <p className="text-[#3F3F3F] text-sm">You are being securely redirected to our partner store.</p>
           </div>
         )}
       </div>

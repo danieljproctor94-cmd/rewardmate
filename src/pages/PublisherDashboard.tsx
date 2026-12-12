@@ -9,11 +9,24 @@ import {
 import type { Campaign, AffiliateLink, Click, Conversion, ProgramApplication } from '../lib/mockDatabase';
 import { toast } from 'sonner';
 import { 
-  LogOut, DollarSign, MousePointer, CheckCircle, Copy, 
+  LogOut, DollarSign, Copy, 
   FolderKanban, Users, Compass, Globe, BarChart3, Image as ImageIcon, Sliders,
   ChevronRight, ChevronLeft, Bell, Mail, HelpCircle, ArrowRight, Menu, X, Sparkles, Plus, Receipt
 } from 'lucide-react';
 import { RewardMateLogo } from '../components/RewardMateLogo';
+import {
+  getTrafficSources,
+  createTrafficSource,
+  removeTrafficSource,
+  makeDefaultTrafficSource,
+  requestPublisherPayout,
+  getPayoutRequests,
+  buildTrackingUrl,
+} from '../lib/networkApi';
+import type { PayoutRequest } from '../lib/networkApi';
+import { PublisherCreativesTab } from '../components/publisher/PublisherCreativesTab';
+import { PublisherOpportunitiesTab } from '../components/publisher/PublisherOpportunitiesTab';
+import { PublisherReportingTab } from '../components/publisher/PublisherReportingTab';
 
 export const formatUserId = (id: string | undefined): string => {
   if (!id) return '';
@@ -27,9 +40,10 @@ export const formatUserId = (id: string | undefined): string => {
   return String(numericId).padStart(5, '0');
 };
 
-export default function PublisherDashboard({ profile, updateBalance, signOut, }: { profile: any, updateBalance: any, signOut: any }) {
+export default function PublisherDashboard({ profile, updateBalance: _updateBalance, signOut, }: { profile: any, updateBalance: any, signOut: any }) {
   const { isMock, updateProfileDetails } = useAuth();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'offers' | 'my-links' | 'clicks-conv' | 'wallet' | 'messages' | 'settings' | 'transactions'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'offers' | 'my-links' | 'clicks-conv' | 'wallet' | 'messages' | 'settings' | 'transactions' | 'opportunities' | 'creatives'>('dashboard');
+  const [payoutRequests, setPayoutRequests] = useState<PayoutRequest[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [myLinks, setMyLinks] = useState<AffiliateLink[]>([]);
   const [clicks, setClicks] = useState<Click[]>([]);
@@ -318,86 +332,85 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
       toast.error(err.message || 'Failed to submit application.');
     }
   };
-  // Load and manage traffic sources list
-  useEffect(() => {
+  // Load and manage DB-backed traffic sources + payout requests
+  const loadTrafficSources = async () => {
     if (!profile?.id) return;
-    const key = `rewardmate_publisher_traffic_sources_${profile.id}`;
-    const stored = localStorage.getItem(key);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      // Sync the default source URL if it was initialized to placeholder or empty
-      const updated = parsed.map((s: any) => {
-        if (s.id === 'ts-default' && (s.url === 'https://mywebsite.com' || s.url === '') && profile.website) {
-          return { ...s, url: profile.website };
-        }
-        return s;
+    try {
+      const list = await getTrafficSources(profile.id, {
+        name: 'Primary Website',
+        url: profile.website || '',
       });
-      localStorage.setItem(key, JSON.stringify(updated));
-      setTrafficSources(updated);
-    } else {
-      const defaultSource = {
-        id: 'ts-default',
-        name: 'Primary Website (Signup)',
-        url: profile.website || 'https://mywebsite.com',
-        type: 'Website',
-        is_default: true,
-        created_at: new Date().toISOString()
-      };
-      const initial = [defaultSource];
-      localStorage.setItem(key, JSON.stringify(initial));
-      setTrafficSources(initial);
+      setTrafficSources(list.map((s) => ({ ...s, type: s.source_type })));
+    } catch (err) {
+      console.error('Error loading traffic sources:', err);
     }
+  };
+
+  const loadPayouts = async () => {
+    if (!profile?.id) return;
+    try {
+      const list = await getPayoutRequests('publisher', profile.id);
+      setPayoutRequests(list);
+    } catch (err) {
+      console.error('Error loading payout requests:', err);
+    }
+  };
+
+  useEffect(() => {
+    loadTrafficSources();
+    loadPayouts();
   }, [profile?.id, profile?.website]);
 
-  const handleAddTrafficSource = () => {
+  const handleAddTrafficSource = async () => {
     if (!newTrafficName.trim() || !newTrafficUrl.trim()) {
       toast.error('Please fill in both the Name and URL fields.');
       return;
     }
-    const newSource = {
-      id: `ts-${Date.now()}`,
-      name: newTrafficName,
-      url: newTrafficUrl,
-      type: newTrafficType,
-      is_default: trafficSources.length === 0,
-      created_at: new Date().toISOString()
-    };
-    const updated = [...trafficSources, newSource];
-    const key = `rewardmate_publisher_traffic_sources_${profile.id}`;
-    localStorage.setItem(key, JSON.stringify(updated));
-    setTrafficSources(updated);
-    setNewTrafficName('');
-    setNewTrafficUrl('');
-    setNewTrafficType('Website');
-    setIsAddTrafficModalOpen(false);
-    toast.success('Traffic source added successfully!');
+    try {
+      await createTrafficSource(profile.id, {
+        name: newTrafficName.trim(),
+        url: newTrafficUrl.trim(),
+        source_type: newTrafficType,
+        is_default: trafficSources.length === 0,
+      });
+      setNewTrafficName('');
+      setNewTrafficUrl('');
+      setNewTrafficType('Website');
+      setIsAddTrafficModalOpen(false);
+      toast.success('Traffic source saved!');
+      await loadTrafficSources();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to add traffic source.');
+    }
   };
 
-  const handleDeleteTrafficSource = (id: string) => {
-    const sourceToDelete = trafficSources.find(s => s.id === id);
+  const handleDeleteTrafficSource = async (id: string) => {
+    const sourceToDelete = trafficSources.find((s) => s.id === id);
     if (sourceToDelete?.is_default) {
       toast.error('You cannot delete your default traffic source.');
       return;
     }
-    const updated = trafficSources.filter(s => s.id !== id);
-    const key = `rewardmate_publisher_traffic_sources_${profile.id}`;
-    localStorage.setItem(key, JSON.stringify(updated));
-    setTrafficSources(updated);
-    toast.success('Traffic source removed successfully!');
+    try {
+      await removeTrafficSource(profile.id, id);
+      toast.success('Traffic source removed!');
+      await loadTrafficSources();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to remove traffic source.');
+    }
   };
 
-  const handleSetDefaultTrafficSource = (id: string) => {
-    const updated = trafficSources.map(s => ({
-      ...s,
-      is_default: s.id === id
-    }));
-    const key = `rewardmate_publisher_traffic_sources_${profile.id}`;
-    localStorage.setItem(key, JSON.stringify(updated));
-    setTrafficSources(updated);
-    toast.success('Default traffic source updated!');
+  const handleSetDefaultTrafficSource = async (id: string) => {
+    try {
+      await makeDefaultTrafficSource(profile.id, id);
+      toast.success('Default traffic source updated!');
+      await loadTrafficSources();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update default source.');
+    }
   };
+
   const handleCopyLink = (code: string) => {
-    const trackingUrl = `${window.location.origin}/click/${code}`;
+    const trackingUrl = buildTrackingUrl(code);
     navigator.clipboard.writeText(trackingUrl);
     toast.success('Tracking Link copied to clipboard!');
   };
@@ -428,16 +441,20 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
     }
 
     try {
-      await updateBalance(Number(withdrawAmount), 'withdrawal');
+      await requestPublisherPayout(Number(withdrawAmount));
       setWithdrawAmount('');
-      
-      const destination = profile.payout_method === 'paypal'
-        ? `PayPal: ${profile.paypal_email}`
-        : `AU Bank: ${profile.bank_name} (BSB: ${profile.bank_bsb}, Acc: ${profile.bank_account_number})`;
 
-      toast.success(`Withdrawal request processed! Payout will be sent to ${destination}.`);
-      loadData();
-    } catch (err) {}
+      const destination =
+        profile.payout_method === 'paypal'
+          ? `PayPal: ${profile.paypal_email}`
+          : `AU Bank: ${profile.bank_name} (BSB: ${profile.bank_bsb}, Acc: ${profile.bank_account_number})`;
+
+      toast.success(`Payout request submitted to Admin queue! Funds will be remitted to ${destination}.`);
+      await loadPayouts();
+      await loadData();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to submit payout request.');
+    }
   };
 
   const [messages, setMessages] = useState<any[]>([]);
@@ -713,10 +730,14 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
               {[
                 { id: 'dashboard', label: 'Dashboard', icon: FolderKanban },
                 { id: 'offers', label: 'Advertisers', icon: Users },
+                { id: 'opportunities', label: 'Opportunities & Links', icon: Compass },
+                { id: 'creatives', label: 'Creatives', icon: ImageIcon },
                 { id: 'my-links', label: 'Traffic Sources', icon: Globe },
                 { id: 'clicks-conv', label: 'Reporting', icon: BarChart3 },
                 { id: 'wallet', label: 'Finance', icon: DollarSign },
                 { id: 'transactions', label: 'Transactions', icon: Receipt },
+                { id: 'messages', label: 'Messages', icon: Mail },
+                { id: 'settings', label: 'Account Settings', icon: Sliders },
               ].map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
@@ -839,12 +860,7 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
               const isActive = activeTab === item.id;
               
               const handleTabClick = () => {
-                if (item.id === 'opportunities' || item.id === 'creatives') {
-                  toast.info(`${item.label} section will be live in premium rollout.`);
-                  setActiveTab('dashboard');
-                } else {
-                  setActiveTab(item.id as any);
-                }
+                setActiveTab(item.id as any);
               };
 
               let badgeCount = 0;
@@ -1963,71 +1979,53 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
             </div>
           )}
 
-          {/* TAB 4: TRAFFIC & CONVERSION LOGS (REPORTING) */}
+          {/* TAB: OPPORTUNITIES, PROMO CODES & DEEP LINK BUILDER */}
+          {activeTab === 'opportunities' && (
+            <PublisherOpportunitiesTab
+              publisherId={profile.id}
+              campaigns={campaigns}
+              myLinks={myLinks}
+              applications={programApplications}
+              onGenerateLink={async (campaignId) => {
+                try {
+                  const link = await generateAffiliateLink(profile.id, campaignId);
+                  await loadData();
+                  return link;
+                } catch (err: any) {
+                  toast.error(err?.message || 'Failed to generate tracking link.');
+                  return null;
+                }
+              }}
+              onApplyCampaign={handleApplyProgram}
+            />
+          )}
+
+          {/* TAB: CREATIVES & BANNERS */}
+          {activeTab === 'creatives' && (
+            <PublisherCreativesTab
+              campaigns={campaigns}
+              myLinks={myLinks}
+              applications={programApplications}
+              onGenerateLink={async (campaignId) => {
+                try {
+                  const link = await generateAffiliateLink(profile.id, campaignId);
+                  await loadData();
+                  return link;
+                } catch (err: any) {
+                  toast.error(err?.message || 'Failed to generate tracking link.');
+                  return null;
+                }
+              }}
+            />
+          )}
+
+          {/* TAB 4: PERFORMANCE ANALYTICS & REPORTING */}
           {activeTab === 'clicks-conv' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 animate-in fade-in duration-300">
-              
-              {/* Traffic Click Logs */}
-              <div className="bg-white rounded-2xl border border-slate-100 p-6 space-y-4 shadow-sm">
-                <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2 font-sans">
-                  <MousePointer className="h-4.5 w-4.5 text-[#0052FF]" /> Clicks Traffic Log
-                </h3>
-                <div className="max-h-[500px] overflow-y-auto space-y-3 pr-1">
-                  {clicks.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-12 font-sans">No referral clicks logged yet.</p>
-                  ) : (
-                    clicks.map((c) => (
-                      <div key={c.id} className="bg-slate-50/50 border border-slate-100 p-4 rounded-xl flex justify-between items-center hover:bg-slate-50 transition-colors w-full font-sans">
-                        <div className="space-y-0.5">
-                          <div className="text-xs font-bold text-slate-800">{c.campaign?.name || 'Campaign Click'}</div>
-                          <div className="text-[10px] text-slate-400 font-semibold font-mono">IP: {c.ip_address} | Ref: {c.referrer}</div>
-                        </div>
-                        <div className="text-right flex flex-col justify-center">
-                          <div className="text-[10px] text-slate-500 font-bold">
-                            {new Date(c.created_at).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                          <div className="text-[9px] text-slate-400 font-semibold font-mono">
-                            {new Date(c.created_at).toLocaleDateString('en-AU')}
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {/* Conversions Ledger */}
-              <div className="bg-white rounded-2xl border border-slate-100 p-6 space-y-4 shadow-sm">
-                <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2 font-sans">
-                  <CheckCircle className="h-4.5 w-4.5 text-[#0052FF]" /> Conversion Ledger
-                </h3>
-                <div className="max-h-[500px] overflow-y-auto space-y-3 pr-1">
-                  {conversions.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-12 font-sans">No conversions recorded yet.</p>
-                  ) : (
-                    conversions.map((conv) => (
-                      <div key={conv.id} className="bg-slate-50/50 border border-slate-100 p-4 rounded-xl flex justify-between items-center hover:bg-slate-50 transition-colors w-full font-sans">
-                        <div className="space-y-0.5">
-                          <div className="text-xs font-bold text-slate-800">{conv.campaign_name || conv.campaign?.name}</div>
-                          <div className="text-[10px] text-slate-400 font-semibold">TxID: {conv.transaction_id}</div>
-                        </div>
-                        <div className="text-right space-y-1">
-                          <div className="text-xs font-bold text-[#0052FF] font-mono">+${Number(conv.payout).toFixed(2)}</div>
-                          <span className={`text-[8px] font-extrabold uppercase rounded px-1.5 py-0.5 tracking-wider ${
-                            conv.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' :
-                            conv.status === 'pending' ? 'bg-amber-50 text-amber-700 border border-amber-100' :
-                            'bg-red-50 text-red-700 border border-red-100'
-                          }`}>
-                            {conv.status}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-            </div>
+            <PublisherReportingTab
+              clicks={clicks}
+              conversions={conversions}
+              campaigns={campaigns}
+            />
           )}
 
           {activeTab === 'transactions' && (() => {
@@ -2209,6 +2207,71 @@ export default function PublisherDashboard({ profile, updateBalance, signOut, }:
                     <span className="text-sm font-bold text-slate-800">${totalEarnings.toFixed(2)}</span>
                   </div>
                 </div>
+              </div>
+
+              {/* Payout Requests History */}
+              <div className="md:col-span-2 bg-white rounded-[9px] rm-card-shadow p-6 space-y-4">
+                <div>
+                  <h3 className="text-base font-bold text-[#020202]">Payout Request History</h3>
+                  <p className="text-xs text-[#3F3F3F]">
+                    Track EFT &amp; PayPal disbursement status and bank references.
+                  </p>
+                </div>
+
+                {payoutRequests.length === 0 ? (
+                  <p className="text-xs text-[#3F3F3F] py-6 text-center">
+                    No withdrawal requests submitted yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-100 text-[#3F3F3F] font-semibold">
+                          <th className="py-2.5 px-3">Date</th>
+                          <th className="py-2.5 px-3">Method</th>
+                          <th className="py-2.5 px-3">Reference</th>
+                          <th className="py-2.5 px-3 text-right">Amount</th>
+                          <th className="py-2.5 px-3 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {payoutRequests.map((req) => (
+                          <tr key={req.id} className="hover:bg-[#FAFAFA]">
+                            <td className="py-3 px-3 text-[#3F3F3F]">
+                              {new Date(req.created_at).toLocaleDateString('en-AU', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </td>
+                            <td className="py-3 px-3 font-semibold uppercase text-[#020202]">
+                              {req.payout_method}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[#3F3F3F]">
+                              {req.payment_reference || (req.status === 'pending' ? 'Awaiting Admin EFT' : '—')}
+                            </td>
+                            <td className="py-3 px-3 text-right font-bold text-[#020202]">
+                              ${Number(req.amount).toFixed(2)} AUD
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <span
+                                className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                                  req.status === 'paid'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : req.status === 'rejected'
+                                    ? 'bg-rose-50 text-rose-700'
+                                    : 'bg-amber-50 text-amber-700'
+                                }`}
+                              >
+                                {req.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
 
             </div>

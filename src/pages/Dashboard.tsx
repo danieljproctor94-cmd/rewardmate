@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import PublisherDashboard from './PublisherDashboard';
 import { supabase, isSupabaseConfigured } from '../supabaseClient';
 import { 
-  getCampaigns, createCampaign, updateCampaignDetails, 
+  getCampaigns, createCampaign, updateCampaignDetails, updateCampaignStatus,
   getClicks, getConversions, updateConversionStatus,
   getMessages, sendMessage, getAllAffiliateLinks,
   getContactInquiries, markContactInquiryReplied,
@@ -15,12 +15,23 @@ import {
   getSystemSettings, saveSystemSettings
 } from '../lib/mockDatabase';
 import type { Campaign, Click, Conversion, AffiliateLink, ContactInquiry, ProgramApplication, BrandCreative } from '../lib/mockDatabase';
+import {
+  getPlatformBankDetails,
+  savePlatformBankDetails,
+  DEFAULT_BANK_DETAILS,
+} from '../lib/networkApi';
+import type { PlatformBankDetails } from '../lib/networkApi';
+import { AdvertiserTrackingTab } from '../components/advertiser/AdvertiserTrackingTab';
+import { AdvertiserCouponsTab } from '../components/advertiser/AdvertiserCouponsTab';
+import { AdminCampaignsTab } from '../components/admin/AdminCampaignsTab';
+import { AdminPayoutsTab } from '../components/admin/AdminPayoutsTab';
 import { toast } from 'sonner';
 import { 
   LogOut, DollarSign, MousePointer, Plus, 
   TrendingUp, Check, X, AlertCircle, FolderKanban, Users, Mail, Bell,
   ChevronLeft, ChevronRight, Menu, Sliders, Building, LayoutDashboard,
-  Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil
+  Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil,
+  Code, Tag, Wallet, Pause, Play
 } from 'lucide-react';
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
@@ -37,7 +48,8 @@ export const formatUserId = (id: string | undefined): string => {
   return String(numericId).padStart(5, '0');
 };
 
-export const printInvoice = (inv: any, brand: any) => {
+export const printInvoice = (inv: any, brand: any, bankDetails?: PlatformBankDetails) => {
+  const bank = bankDetails || DEFAULT_BANK_DETAILS;
   const printWindow = window.open('', '_blank', 'width=800,height=900');
   if (!printWindow) {
     toast.error('Popup blocker prevented invoice download. Please allow popups for this site.');
@@ -277,10 +289,10 @@ export const printInvoice = (inv: any, brand: any) => {
           <div class="details-block" style="text-align: right;">
             <h4>Remit Payment To</h4>
             <div class="details-content">
-              <strong>Reward Mate Corporate</strong><br />
-              Bank: <strong>Bendigo Bank</strong><br />
-              BSB: <strong style="font-family: monospace;">633-000</strong><br />
-              Account No: <strong style="font-family: monospace;">Coming Soon</strong><br />
+              <strong>${bank.account_name}</strong><br />
+              Bank: <strong>${bank.bank_name}</strong><br />
+              BSB: <strong style="font-family: monospace;">${bank.bsb}</strong><br />
+              Account No: <strong style="font-family: monospace;">${bank.account_number}</strong><br />
               Payment Ref: <strong style="font-family: monospace;">${inv.id}</strong>
             </div>
           </div>
@@ -395,7 +407,8 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
   const { updateProfileDetails } = useAuth();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'campaigns' | 'wallet' | 'messages' | 'affiliates' | 'brand-settings' | 'transactions'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'campaigns' | 'wallet' | 'messages' | 'affiliates' | 'brand-settings' | 'transactions' | 'tracking' | 'coupons'>('overview');
+  const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -447,6 +460,21 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
 
   const [invoices, setInvoices] = useState<any[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
+
+  useEffect(() => {
+    getPlatformBankDetails().then(setPlatformBank).catch(() => {});
+  }, []);
+
+  const handleToggleCampaignStatus = async (camp: Campaign) => {
+    const nextStatus: Campaign['status'] = camp.status === 'active' ? 'paused' : 'active';
+    try {
+      await updateCampaignStatus(camp.id, nextStatus);
+      toast.success(`Campaign "${camp.name}" ${nextStatus === 'paused' ? 'paused' : 'resumed'}.`);
+      await loadData();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update campaign status.');
+    }
+  };
 
   // Initialize and load invoices
   useEffect(() => {
@@ -845,6 +873,8 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
               {[
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
                 { id: 'campaigns', label: 'My Campaigns', icon: FolderKanban },
+                { id: 'tracking', label: 'Tracking & API', icon: Code },
+                { id: 'coupons', label: 'Promo Codes', icon: Tag },
                 { id: 'wallet', label: 'Invoices', icon: DollarSign },
                 { id: 'transactions', label: 'Transactions', icon: Receipt },
                 { id: 'affiliates', label: 'Affiliates', icon: Users },
@@ -983,6 +1013,30 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
             >
               <FolderKanban className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>My Campaigns</span>}
+            </button>
+            <button
+              onClick={() => setActiveTab('tracking')}
+              title="Tracking & API"
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+                activeTab === 'tracking' 
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Code className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              {!isSidebarCollapsed && <span>Tracking &amp; API</span>}
+            </button>
+            <button
+              onClick={() => setActiveTab('coupons')}
+              title="Promo Codes"
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+                activeTab === 'coupons' 
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Tag className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              {!isSidebarCollapsed && <span>Promo Codes</span>}
             </button>
             <button
               onClick={() => setActiveTab('wallet')}
@@ -1441,6 +1495,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                           <span className={`text-[10px] font-extrabold rounded-full px-2.5 py-0.5 border ${
                             camp.status === 'active' ? 'bg-[#0052FF]/5 border-[#0052FF]/20 text-[#0052FF]' :
                             camp.status === 'pending_approval' ? 'bg-amber-50 border-amber-100 text-amber-700' :
+                            camp.status === 'paused' ? 'bg-slate-100 border-slate-200 text-slate-600' :
                             'bg-red-50 border-red-100 text-red-700'
                           }`}>
                             {camp.status.replace('_', ' ')}
@@ -1459,12 +1514,34 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                             {camp.payout_type === 'revshare' ? `${camp.payout_amount}%` : `$${Number(camp.payout_amount).toFixed(2)} AUD`} <span className="text-[10px] text-slate-500 uppercase">{camp.payout_type}</span>
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleStartEditCampaign(camp)}
-                          className="border border-slate-200 hover:bg-slate-50 text-slate-700 hover:text-slate-800 font-extrabold text-[10px] h-8 px-4 rounded-xl transition-all cursor-pointer shadow-sm"
-                        >
-                          Edit Offer
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {(camp.status === 'active' || camp.status === 'paused') && (
+                            <button
+                              onClick={() => handleToggleCampaignStatus(camp)}
+                              className={`border font-extrabold text-[10px] h-8 px-3.5 rounded-xl transition-all cursor-pointer shadow-sm inline-flex items-center gap-1.5 ${
+                                camp.status === 'active'
+                                  ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                                  : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                              }`}
+                            >
+                              {camp.status === 'active' ? (
+                                <>
+                                  <Pause className="h-3 w-3" /> Pause
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="h-3 w-3" /> Resume
+                                </>
+                              )}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleStartEditCampaign(camp)}
+                            className="border border-slate-200 hover:bg-slate-50 text-slate-700 hover:text-slate-800 font-extrabold text-[10px] h-8 px-4 rounded-xl transition-all cursor-pointer shadow-sm"
+                          >
+                            Edit Offer
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1580,19 +1657,19 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
 
                       {/* Bank Payment Details */}
                       <div className="bg-slate-50/70 border border-slate-150 rounded-2xl p-4.5 space-y-2.5 text-[11px] font-sans">
-                        <span className="text-[9px] font-black uppercase text-[#0052FF] block tracking-wider">Bendigo Bank Direct EFT Details</span>
+                        <span className="text-[9px] font-black uppercase text-[#0052FF] block tracking-wider">Direct EFT Payment Details — {platformBank.account_name}</span>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-slate-700">
                           <div>
                             <span className="text-slate-400 font-bold uppercase text-[9px] block mb-0.5">Bank Name</span>
-                            <strong className="text-slate-800">Bendigo Bank</strong>
+                            <strong className="text-slate-800">{platformBank.bank_name}</strong>
                           </div>
                           <div>
                             <span className="text-slate-400 font-bold uppercase text-[9px] block mb-0.5">BSB Code</span>
-                            <strong className="text-slate-800 font-mono">633-000</strong>
+                            <strong className="text-slate-800 font-mono">{platformBank.bsb}</strong>
                           </div>
                           <div>
                             <span className="text-slate-400 font-bold uppercase text-[9px] block mb-0.5">Account Number</span>
-                            <strong className="text-slate-800 font-mono">Coming Soon</strong>
+                            <strong className="text-slate-800 font-mono">{platformBank.account_number}</strong>
                           </div>
                           <div>
                             <span className="text-slate-400 font-bold uppercase text-[9px] block mb-0.5">Reference Code</span>
@@ -1611,7 +1688,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                       
                       <div className="flex items-center space-x-3">
                         <button
-                          onClick={() => printInvoice(selectedInvoice, profile)}
+                          onClick={() => printInvoice(selectedInvoice, profile, platformBank)}
                           className="border border-slate-200 hover:bg-slate-50 text-slate-700 font-extrabold text-xs h-11 px-5 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <Download className="h-4 w-4" /> Download Tax Invoice
@@ -2622,6 +2699,23 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
             </div>
           )}
 
+          {activeTab === 'tracking' && (
+            <AdvertiserTrackingTab
+              advertiserId={profile.id}
+              campaigns={campaigns}
+              affiliateLinks={affiliateLinks}
+              onConversionRecorded={loadData}
+            />
+          )}
+
+          {activeTab === 'coupons' && (
+            <AdvertiserCouponsTab
+              advertiserId={profile.id}
+              campaigns={campaigns}
+              applications={programApplications}
+            />
+          )}
+
         </main>
       </div>
 
@@ -3008,7 +3102,9 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'brands' | 'invoices' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
+  const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
+  const [bankSaving, setBankSaving] = useState(false);
   const [affiliateLinks, setAffiliateLinks] = useState<AffiliateLink[]>([]);
   const [messageFilter, setMessageFilter] = useState<'all' | 'brands' | 'affiliates'>('all');
   const [adminChartRange, setAdminChartRange] = useState<'1m' | '3m' | '6m' | '12m' | 'ytd'>('3m');
@@ -3024,6 +3120,23 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       setSettingsAvatarUrl(profile.avatar_url || '');
     }
   }, [profile]);
+
+  useEffect(() => {
+    getPlatformBankDetails().then(setPlatformBank).catch(() => {});
+  }, []);
+
+  const handleSaveBankDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBankSaving(true);
+    try {
+      await savePlatformBankDetails(platformBank);
+      toast.success('Platform EFT bank details saved! All advertiser invoices now display these details.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save platform bank details.');
+    } finally {
+      setBankSaving(false);
+    }
+  };
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -3610,12 +3723,17 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               {[
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
                 { id: 'brands', label: 'Brands', icon: Building },
+                { id: 'campaigns', label: 'Campaigns', icon: FolderKanban },
+                { id: 'invoices', label: 'Brand Invoices', icon: Receipt },
+                { id: 'payouts', label: 'Publisher Payouts', icon: Wallet },
                 { id: 'affiliates', label: 'Affiliates', icon: Users },
                 { id: 'messages', label: 'Messages', icon: Mail },
                 { id: 'contact-messages', label: 'Contact Messages', icon: Bell },
+                { id: 'settings', label: 'Account Settings', icon: Sliders },
               ].map((item) => {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
+                const pendingCampsCount = campaigns.filter(c => c.status === 'pending_approval').length;
                 
                 return (
                   <button
@@ -3630,6 +3748,13 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                         } catch (err) {
                           console.error('Error reloading contact messages on mobile click:', err);
                         }
+                      } else if (item.id === 'invoices') {
+                        try {
+                          const invs = await getAllInvoices();
+                          setAdminInvoices(invs);
+                        } catch (err) {
+                          console.error('Error reloading invoices on mobile click:', err);
+                        }
                       }
                     }}
                     className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${
@@ -3642,6 +3767,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                       <Icon className={`h-4.5 w-4.5 mr-3 ${isActive ? 'text-white' : 'text-white/80'}`} />
                       <span>{item.label}</span>
                     </div>
+                    {item.id === 'campaigns' && pendingCampsCount > 0 && (
+                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
+                        {pendingCampsCount}
+                      </span>
+                    )}
                     {item.id === 'contact-messages' && contactInquiries.filter(i => !i.replied).length > 0 && (
                       <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
                         {contactInquiries.filter(i => !i.replied).length}
@@ -3753,6 +3883,32 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               {!isSidebarCollapsed && <span>Brands</span>}
             </button>
             <button
+              onClick={() => setActiveTab('campaigns')}
+              title="Campaigns"
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3.5'} ${
+                activeTab === 'campaigns' 
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <div className="flex items-center truncate">
+                <div className="relative flex items-center shrink-0">
+                  <FolderKanban className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+                  {isSidebarCollapsed && campaigns.filter(c => c.status === 'pending_approval').length > 0 && (
+                    <span className="absolute -top-1.5 -right-1 bg-amber-400 text-[#020202] text-[8px] font-bold h-3.5 px-1 rounded-full flex items-center justify-center min-w-3.5">
+                      {campaigns.filter(c => c.status === 'pending_approval').length}
+                    </span>
+                  )}
+                </div>
+                {!isSidebarCollapsed && <span>Campaigns</span>}
+              </div>
+              {!isSidebarCollapsed && campaigns.filter(c => c.status === 'pending_approval').length > 0 && (
+                <span className="bg-amber-400 text-[#020202] text-[9px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
+                  {campaigns.filter(c => c.status === 'pending_approval').length}
+                </span>
+              )}
+            </button>
+            <button
               onClick={async () => {
                 setActiveTab('invoices');
                 try {
@@ -3771,6 +3927,18 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
             >
               <Receipt className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Brand Invoices</span>}
+            </button>
+            <button
+              onClick={() => setActiveTab('payouts')}
+              title="Publisher Payouts"
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'px-3.5'} ${
+                activeTab === 'payouts' 
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <Wallet className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+              {!isSidebarCollapsed && <span>Publisher Payouts</span>}
             </button>
             <button
               onClick={() => setActiveTab('affiliates')}
@@ -4893,7 +5061,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                           business_name: inv.advertiser_name,
                                           email: profiles.find(p => p.id === inv.advertiser_id)?.email || ''
                                         };
-                                        printInvoice(inv, brandDetails);
+                                        printInvoice(inv, brandDetails, platformBank);
                                       }}
                                       className="text-slate-500 hover:text-slate-800 p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-all cursor-pointer inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider"
                                       title="Download Tax Invoice"
@@ -6020,7 +6188,86 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   </div>
                 </form>
               </div>
+
+              {/* Platform Invoice EFT Bank Details */}
+              <div className="bg-white border border-slate-150 rounded-2xl overflow-hidden shadow-sm p-6 space-y-6">
+                <div className="pb-3 border-b border-slate-100">
+                  <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">
+                    Platform Invoice EFT Bank Details
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium mt-1">
+                    Displayed on Advertiser invoices and printable Tax Invoices for direct bank transfers.
+                  </p>
+                </div>
+
+                <form onSubmit={handleSaveBankDetails} className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account Name</label>
+                      <input
+                        type="text"
+                        value={platformBank.account_name}
+                        onChange={(e) => setPlatformBank({ ...platformBank, account_name: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                        placeholder="Reward Mate Pty Ltd"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Bank Name</label>
+                      <input
+                        type="text"
+                        value={platformBank.bank_name}
+                        onChange={(e) => setPlatformBank({ ...platformBank, bank_name: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                        placeholder="Bendigo Bank"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">BSB Code</label>
+                      <input
+                        type="text"
+                        value={platformBank.bsb}
+                        onChange={(e) => setPlatformBank({ ...platformBank, bsb: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-mono font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                        placeholder="633-000"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Account Number</label>
+                      <input
+                        type="text"
+                        value={platformBank.account_number}
+                        onChange={(e) => setPlatformBank({ ...platformBank, account_number: e.target.value })}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl h-11 px-4 text-xs font-mono font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white transition-all"
+                        placeholder="e.g. 123456789"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={bankSaving}
+                      className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold h-11 px-6 rounded-xl text-xs flex items-center justify-center cursor-pointer shadow-sm shadow-blue-500/10 transition-colors disabled:opacity-50"
+                    >
+                      {bankSaving ? 'Saving...' : 'Save Bank Details'}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
+          )}
+
+          {activeTab === 'campaigns' && (
+            <AdminCampaignsTab campaigns={campaigns} onRefresh={loadData} />
+          )}
+
+          {activeTab === 'payouts' && (
+            <AdminPayoutsTab />
           )}
 
         </main>

@@ -16,12 +16,14 @@ import { useAuth } from '../contexts/AuthContext';
 interface PublicHeaderProps {
   activePath?: 'home' | 'about' | 'contact' | 'terms' | 'brand';
   variant?: 'overlay' | 'solid';
+  theme?: 'dark' | 'light';
   showAnnouncement?: boolean;
 }
 
 export function PublicHeader({
   activePath = 'home',
   variant = 'solid',
+  theme = 'light',
   showAnnouncement = false,
 }: PublicHeaderProps) {
   const { isAuthenticated } = useAuth();
@@ -40,6 +42,7 @@ export function PublicHeader({
   }, []);
 
   const isOverlay = variant === 'overlay';
+  const isLight = theme === 'light';
 
   return (
     <>
@@ -60,6 +63,8 @@ export function PublicHeader({
         className={
           isOverlay
             ? 'absolute top-10 sm:top-12 left-0 w-full z-50 bg-transparent font-sans'
+            : isLight
+            ? 'w-full bg-white py-5 border-b border-slate-200/80 relative z-50 font-sans'
             : 'w-full bg-[#070913] py-5 border-b border-white/5 relative z-50 font-sans'
         }
       >
@@ -79,22 +84,34 @@ export function PublicHeader({
             }}
           >
             <RewardMateLogo
-              variant="light"
+              variant={isLight ? 'dark' : 'light'}
               imgClassName="h-6 sm:h-8 w-auto object-contain transition-all"
               tmClassName="text-[8px] sm:text-[9px]"
             />
           </a>
 
-          <nav className="hidden md:flex items-center space-x-3 text-sm font-bold transition-all text-white/90">
+          <nav
+            className={`hidden md:flex items-center space-x-3 text-sm font-bold transition-all ${
+              isLight ? 'text-[#181818]' : 'text-white/90'
+            }`}
+          >
             <a
               href={activePath === 'home' ? '#features' : '/#features'}
-              className="transition-all hover:bg-white/10 hover:text-white py-1.5 px-3.5 rounded-full"
+              className={`transition-all py-1.5 px-3.5 rounded-full ${
+                isLight
+                  ? 'hover:bg-[#0052FF]/10 hover:text-[#0052FF]'
+                  : 'hover:bg-white/10 hover:text-white'
+              }`}
             >
               Features
             </a>
             <a
               href={activePath === 'home' ? '#pricing' : '/#pricing'}
-              className="transition-all hover:bg-white/10 hover:text-white py-1.5 px-3.5 rounded-full"
+              className={`transition-all py-1.5 px-3.5 rounded-full ${
+                isLight
+                  ? 'hover:bg-[#0052FF]/10 hover:text-[#0052FF]'
+                  : 'hover:bg-white/10 hover:text-white'
+              }`}
             >
               Pricing
             </a>
@@ -105,7 +122,13 @@ export function PublicHeader({
                 type="button"
                 onClick={() => setIsResourcesOpen((prev) => !prev)}
                 className={`flex items-center gap-1 py-1.5 px-3.5 rounded-full text-sm font-bold transition-all cursor-pointer ${
-                  isResourcesOpen ? 'bg-white/10 text-white' : 'hover:bg-white/10 hover:text-white'
+                  isLight
+                    ? isResourcesOpen
+                      ? 'bg-[#0052FF]/10 text-[#0052FF]'
+                      : 'hover:bg-[#0052FF]/10 hover:text-[#0052FF]'
+                    : isResourcesOpen
+                    ? 'bg-white/10 text-white'
+                    : 'hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span>Resources</span>
@@ -206,7 +229,11 @@ export function PublicHeader({
             <a
               href="/about"
               className={`transition-all py-1.5 px-3.5 rounded-full ${
-                activePath === 'about'
+                isLight
+                  ? activePath === 'about'
+                    ? 'bg-[#0052FF]/10 text-[#0052FF]'
+                    : 'hover:bg-[#0052FF]/10 hover:text-[#0052FF]'
+                  : activePath === 'about'
                   ? 'bg-white/10 text-white'
                   : 'hover:bg-white/10 hover:text-white'
               }`}
@@ -228,13 +255,21 @@ export function PublicHeader({
                 <>
                   <a
                     href={getAppUrl('/login')}
-                    className="border border-white/20 text-white hover:bg-white/10 hover:border-white/30 px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm"
+                    className={`px-5 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm ${
+                      isLight
+                        ? 'border border-slate-300 bg-white/80 text-[#020202] hover:bg-white hover:border-[#0052FF]/40 hover:text-[#0052FF]'
+                        : 'border border-white/20 text-white hover:bg-white/10 hover:border-white/30'
+                    }`}
                   >
                     Login
                   </a>
                   <a
                     href={getAppUrl('/register')}
-                    className="bg-white text-black hover:bg-white/95 px-4 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm"
+                    className={`px-4 py-2 sm:px-6 sm:py-2.5 rounded-full text-xs sm:text-sm font-bold transition-all shadow-sm ${
+                      isLight
+                        ? 'bg-[#0052FF] text-white hover:bg-[#003ECC]'
+                        : 'bg-white text-black hover:bg-white/95'
+                    }`}
                   >
                     Register
                   </a>
@@ -246,7 +281,11 @@ export function PublicHeader({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden p-1.5 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+              className={`md:hidden p-1.5 rounded-full transition-colors cursor-pointer ${
+                isLight
+                  ? 'text-[#181818] hover:text-[#0052FF] hover:bg-[#0052FF]/10'
+                  : 'text-white/80 hover:text-white hover:bg-white/10'
+              }`}
               aria-label="Open Menu"
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -255,41 +294,59 @@ export function PublicHeader({
 
           {/* Mobile Dropdown Navigation Menu */}
           {mobileMenuOpen && (
-            <div className="absolute top-16 sm:top-20 left-6 right-6 sm:left-8 sm:right-8 bg-[#090b16]/90 backdrop-blur-xl border border-white/10 rounded-[24px] p-8 sm:p-10 shadow-2xl flex flex-col space-y-6 md:hidden animate-in fade-in slide-in-from-top-4 duration-200 z-[100] text-white overflow-hidden">
-              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[240px] h-[100px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-30 blur-xl pointer-events-none" />
+            <div
+              className={`absolute top-16 sm:top-20 left-6 right-6 sm:left-8 sm:right-8 backdrop-blur-xl rounded-[24px] p-8 sm:p-10 shadow-2xl flex flex-col space-y-6 md:hidden animate-in fade-in slide-in-from-top-4 duration-200 z-[100] overflow-hidden ${
+                isLight
+                  ? 'bg-white/95 border border-slate-200 text-[#020202]'
+                  : 'bg-[#090b16]/90 border border-white/10 text-white'
+              }`}
+            >
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[240px] h-[100px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-20 blur-xl pointer-events-none" />
 
               <nav className="flex flex-col space-y-5 relative z-10 text-left">
                 <a
                   href={activePath === 'home' ? '#features' : '/#features'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
+                  className={`text-lg font-bold tracking-tight transition-colors ${
+                    isLight ? 'text-[#020202] hover:text-[#0052FF]' : 'text-white hover:text-[#38BDF8]'
+                  }`}
                 >
                   Features
                 </a>
                 <a
                   href={activePath === 'home' ? '#pricing' : '/#pricing'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
+                  className={`text-lg font-bold tracking-tight transition-colors ${
+                    isLight ? 'text-[#020202] hover:text-[#0052FF]' : 'text-white hover:text-[#38BDF8]'
+                  }`}
                 >
                   Pricing
                 </a>
                 <a
                   href="/about"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
+                  className={`text-lg font-bold tracking-tight transition-colors ${
+                    isLight ? 'text-[#020202] hover:text-[#0052FF]' : 'text-white hover:text-[#38BDF8]'
+                  }`}
                 >
                   Who we are
                 </a>
                 <a
                   href={activePath === 'home' ? '#faq' : '/#faq'}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="text-lg font-bold tracking-tight text-white hover:text-[#38BDF8] transition-colors"
+                  className={`text-lg font-bold tracking-tight transition-colors ${
+                    isLight ? 'text-[#020202] hover:text-[#0052FF]' : 'text-white hover:text-[#38BDF8]'
+                  }`}
                 >
                   FAQ
                 </a>
               </nav>
 
-              <div className="pt-6 border-t border-white/10 flex flex-col space-y-3 relative z-10">
+              <div
+                className={`pt-6 border-t flex flex-col space-y-3 relative z-10 ${
+                  isLight ? 'border-slate-200' : 'border-white/10'
+                }`}
+              >
                 {isAuthenticated ? (
                   <a
                     href="/dashboard"
@@ -303,14 +360,22 @@ export function PublicHeader({
                     <a
                       href={getAppUrl('/register')}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="w-full bg-white hover:bg-white/90 text-black py-3.5 rounded-full font-bold text-center transition-all shadow-lg flex items-center justify-center text-sm"
+                      className={`w-full py-3.5 rounded-full font-bold text-center transition-all shadow-lg flex items-center justify-center text-sm ${
+                        isLight
+                          ? 'bg-[#0052FF] hover:bg-[#003ECC] text-white'
+                          : 'bg-white hover:bg-white/90 text-black'
+                      }`}
                     >
                       Register
                     </a>
                     <a
                       href={getAppUrl('/login')}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="w-full border border-white/20 hover:border-white/40 text-white py-3.5 rounded-full font-bold text-center transition-all flex items-center justify-center text-sm"
+                      className={`w-full py-3.5 rounded-full font-bold text-center transition-all flex items-center justify-center text-sm ${
+                        isLight
+                          ? 'border border-slate-300 hover:border-[#0052FF]/40 text-[#020202]'
+                          : 'border border-white/20 hover:border-white/40 text-white'
+                      }`}
                     >
                       Log in
                     </a>

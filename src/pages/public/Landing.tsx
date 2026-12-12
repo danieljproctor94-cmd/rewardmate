@@ -164,31 +164,31 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#181818] font-sans selection:bg-[#0052FF]/15 overflow-x-hidden flex flex-col">
-      {/* Original Top Announcement Banner + Transparent Overlay Header */}
-      <PublicHeader activePath="home" variant="overlay" showAnnouncement />
+      {/* Top Announcement Banner + Light Overlay Header */}
+      <PublicHeader activePath="home" variant="overlay" theme="light" showAnnouncement />
 
       <main className="flex-1">
-        {/* 1. ORIGINAL HERO SECTION (Restored layout with Poppins typography & RewardMate colors) */}
-        <section className="relative pt-36 pb-20 sm:pt-40 sm:pb-24 md:pt-48 md:pb-32 overflow-hidden bg-[#070913] text-white">
-          {/* Radial Glow Overlays (RewardMate brand digital blue) */}
-          <div className="absolute top-0 left-0 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-20 blur-[90px] pointer-events-none" />
-          <div className="absolute top-[20%] right-0 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,#002699_0%,transparent_70%)] opacity-25 blur-[95px] pointer-events-none" />
+        {/* 1. LIGHT THEME HERO SECTION */}
+        <section className="relative pt-36 pb-20 sm:pt-40 sm:pb-24 md:pt-48 md:pb-28 overflow-hidden bg-gradient-to-b from-[#EEF4FF] via-[#F9FBFF] to-[#FAFAFA] text-[#020202] border-b border-slate-200/70">
+          {/* Soft Light Radial Blue Glows */}
+          <div className="absolute -top-20 left-0 w-[620px] h-[620px] rounded-full bg-[radial-gradient(circle,#0052FF_0%,transparent_70%)] opacity-[0.08] blur-[90px] pointer-events-none" />
+          <div className="absolute top-[18%] right-0 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,#38BDF8_0%,transparent_70%)] opacity-[0.14] blur-[95px] pointer-events-none" />
 
-          {/* Soft Background Grid Overlay */}
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
+          {/* Subtle Light Grid Overlay */}
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#0052FF08_1px,transparent_1px),linear-gradient(to_bottom,#0052FF08_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
 
           <div className="max-w-6xl mx-auto px-6 sm:px-8 text-center relative z-10 space-y-10 sm:space-y-12">
             {/* Heading and Description */}
             <div className="space-y-4 sm:space-y-6">
-              <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.12] sm:leading-[1.08] max-w-4xl mx-auto text-white">
+              <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.12] sm:leading-[1.08] max-w-4xl mx-auto text-[#020202]">
                 Australian Owned.
                 <br />
-                <span className="bg-gradient-to-r from-[#38bdf8] via-[#0052FF] to-[#3b82f6] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-[#0052FF] via-[#0066FF] to-[#0284C7] bg-clip-text text-transparent">
                   Performance Marketing.
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg md:text-xl max-w-2xl mx-auto leading-relaxed text-slate-400">
+              <p className="text-base sm:text-lg md:text-xl max-w-2xl mx-auto leading-relaxed text-[#3F3F3F]">
                 Connecting premium Australian advertisers with elite publishers. Drive risk-free
                 sales, leads, and conversions with the country&apos;s independent network.
               </p>
@@ -197,18 +197,18 @@ export default function Landing() {
             {/* Three Integrated Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 sm:pt-6 text-left max-w-5xl mx-auto">
               {/* Advertisers */}
-              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white/[0.03] backdrop-blur-xl border border-white/10 text-white hover:bg-white/[0.06] hover:border-white/20 hover:scale-[1.02]">
-                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/25">
-                  <Briefcase className="h-5 w-5 text-[#38bdf8]" />
+              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white border border-slate-200/80 rm-card-shadow text-[#020202] hover:border-[#0052FF]/35 hover:-translate-y-0.5">
+                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/20">
+                  <Briefcase className="h-5 w-5 text-[#0052FF]" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-extrabold text-lg leading-snug text-white">Advertisers</h3>
-                  <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                  <h3 className="font-extrabold text-lg leading-snug text-[#020202]">Advertisers</h3>
+                  <p className="text-xs sm:text-sm leading-relaxed text-[#3F3F3F]">
                     Turn brand partnerships into automated sales, tracked leads, and scaled profit.
                   </p>
                   <a
                     href={getAppUrl('/register/advertiser')}
-                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#38bdf8] hover:text-white"
+                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#0052FF] hover:text-[#003ECC]"
                   >
                     Grow brand &rarr;
                   </a>
@@ -216,20 +216,20 @@ export default function Landing() {
               </div>
 
               {/* Affiliate Partners */}
-              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white/[0.03] backdrop-blur-xl border border-white/10 text-white hover:bg-white/[0.06] hover:border-white/20 hover:scale-[1.02]">
-                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/25">
-                  <User className="h-5 w-5 text-[#38bdf8]" />
+              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white border border-slate-200/80 rm-card-shadow text-[#020202] hover:border-[#0052FF]/35 hover:-translate-y-0.5">
+                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/20">
+                  <User className="h-5 w-5 text-[#0052FF]" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-extrabold text-lg leading-snug text-white">
+                  <h3 className="font-extrabold text-lg leading-snug text-[#020202]">
                     Affiliate Partners
                   </h3>
-                  <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                  <p className="text-xs sm:text-sm leading-relaxed text-[#3F3F3F]">
                     Monetise your digital traffic and content with high-paying CPA campaigns.
                   </p>
                   <a
                     href={getAppUrl('/register?role=publisher')}
-                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#38bdf8] hover:text-white"
+                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#0052FF] hover:text-[#003ECC]"
                   >
                     Start earning &rarr;
                   </a>
@@ -237,19 +237,19 @@ export default function Landing() {
               </div>
 
               {/* Agencies */}
-              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white/[0.03] backdrop-blur-xl border border-white/10 text-white hover:bg-white/[0.06] hover:border-white/20 hover:scale-[1.02]">
-                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/25">
-                  <Presentation className="h-5 w-5 text-[#38bdf8]" />
+              <div className="rounded-3xl p-6 sm:p-8 flex items-start gap-4 transition-all duration-300 bg-white border border-slate-200/80 rm-card-shadow text-[#020202] hover:border-[#0052FF]/35 hover:-translate-y-0.5">
+                <div className="h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 transition-all bg-[#0052FF]/10 border border-[#0052FF]/20">
+                  <Presentation className="h-5 w-5 text-[#0052FF]" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-extrabold text-lg leading-snug text-white">Agencies</h3>
-                  <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                  <h3 className="font-extrabold text-lg leading-snug text-[#020202]">Agencies</h3>
+                  <p className="text-xs sm:text-sm leading-relaxed text-[#3F3F3F]">
                     Scale client portfolios using tracking systems that simplify marketing
                     operations.
                   </p>
                   <a
                     href={getAppUrl('/register?role=publisher')}
-                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#38bdf8] hover:text-white"
+                    className="inline-flex items-center text-xs font-bold transition-all pt-2 text-[#0052FF] hover:text-[#003ECC]"
                   >
                     Grow clients &rarr;
                   </a>

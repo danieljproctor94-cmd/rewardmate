@@ -44,6 +44,11 @@ export interface Click {
   ip_address: string;
   user_agent: string;
   referrer: string;
+  sub_id?: string | null;
+  sub_id_2?: string | null;
+  destination_url?: string | null;
+  country?: string | null;
+  device_type?: string | null;
   created_at: string;
   campaign?: Campaign;
 }
@@ -60,8 +65,13 @@ export interface Conversion {
   rewardmate_fee?: number;
   status: 'pending' | 'approved' | 'rejected' | 'voided';
   transaction_id: string;
+  sub_id?: string | null;
+  coupon_code?: string | null;
+  currency?: string;
+  attribution_method?: 'click' | 'coupon' | 'manual' | 'pixel';
   created_at: string;
   campaign?: Campaign;
+  publisher?: { full_name?: string; business_name?: string; email?: string };
 }
 
 export interface Invoice {
@@ -574,8 +584,14 @@ export const logClick = async (code: string): Promise<void> => {
     setStored(CAMPAIGNS_KEY, updatedCamp);
     return;
   }
-  // supabase logic for redirect & log click
-  // In real systems, this is handled by a redirect edge function
+  await supabase.rpc('record_affiliate_click', {
+    p_code: code,
+    p_ip_address: 'browser',
+    p_user_agent: navigator.userAgent,
+    p_referrer: document.referrer || 'Direct',
+    p_country: 'AU',
+    p_device_type: /mobile|iphone|android/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+  });
 };
 
 export const getClicks = async (publisherId?: string): Promise<Click[]> => {
@@ -588,7 +604,7 @@ export const getClicks = async (publisherId?: string): Promise<Click[]> => {
       campaign: campaigns.find(camp => camp.id === c.campaign_id)
     }));
   }
-  let query = supabase.from('clicks').select('*, campaign:campaigns(*)');
+  let query = supabase.from('clicks').select('*, campaign:campaigns(*)').order('created_at', { ascending: false });
   if (publisherId) query = query.eq('publisher_id', publisherId);
   const { data, error } = await query;
   if (error) throw error;
@@ -614,15 +630,27 @@ export const getConversions = async (role?: 'publisher' | 'advertiser' | 'admin'
     }));
   }
   
-  let query = supabase.from('conversions').select('*, campaign:campaigns(*)');
+  let query = supabase
+    .from('conversions')
+    .select('*, campaign:campaigns(*), publisher:profiles!conversions_publisher_id_fkey(full_name, business_name, email)')
+    .order('created_at', { ascending: false });
+
   if (role === 'publisher' && userId) {
     query = query.eq('publisher_id', userId);
   } else if (role === 'advertiser' && userId) {
-    // RLS or join filtering
+    query = supabase
+      .from('conversions')
+      .select('*, campaign:campaigns!inner(*), publisher:profiles!conversions_publisher_id_fkey(full_name, business_name, email)')
+      .eq('campaign.advertiser_id', userId)
+      .order('created_at', { ascending: false });
   }
   const { data, error } = await query;
   if (error) throw error;
-  return data || [];
+  return (data || []).map((row: any) => ({
+    ...row,
+    publisher_name: row.publisher?.business_name || row.publisher?.full_name || row.publisher?.email || row.publisher_name,
+    campaign_name: row.campaign?.name || row.campaign_name,
+  }));
 };
 
 export const createConversion = async (clickId: string, payout: number, saleAmount?: number): Promise<Conversion> => {
@@ -767,7 +795,15 @@ export const updateConversionStatus = async (id: string, status: Conversion['sta
     return;
   }
   const { error } = await supabase.from('conversions').update({ status }).eq('id', id);
-  if (error) throw error;
+  if (error) {
+    // If live DB check constraint only permits 'rejected' instead of 'voided', reverse atomically via 'rejected'
+    if (status === 'voided' && (error.code === '23514' || String(error.message).includes('conversions_status_check'))) {
+      const { error: fallbackErr } = await supabase.from('conversions').update({ status: 'rejected' }).eq('id', id);
+      if (fallbackErr) throw fallbackErr;
+      return;
+    }
+    throw error;
+  }
 };
 
 export interface Message {
@@ -1166,7 +1202,17 @@ export const updateApplicationStatus = async (applicationId: string, status: 'ap
     .from('program_applications')
     .update({ status })
     .eq('id', applicationId);
-  if (error) throw error;
+  if (error) {
+    if (status === 'suspended' && (error.code === '23514' || String(error.message).includes('program_applications_status_check'))) {
+      const { error: fallbackErr } = await supabase
+        .from('program_applications')
+        .update({ status: 'rejected' })
+        .eq('id', applicationId);
+      if (fallbackErr) throw fallbackErr;
+    } else {
+      throw error;
+    }
+  }
 
   if (status === 'approved') {
     const { data: app } = await supabase
