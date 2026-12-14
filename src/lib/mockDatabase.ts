@@ -1175,19 +1175,16 @@ export const saveContactInquiry = async (inquiry: Omit<ContactInquiry, 'id' | 'r
   }
 
   try {
-    const { data, error } = await supabase
+    // Public visitors (anon) have INSERT permission on contact_inquiries without SELECT,
+    // so avoid .select().single() which fails RLS for anonymous submitters.
+    const { error } = await supabase
       .from('contact_inquiries')
-      .insert(newInq)
-      .select()
-      .single();
+      .insert(newInq);
     if (error) throw error;
-    return data;
-  } catch (err) {
-    console.warn('Supabase contact_inquiries save failed, falling back to localStorage:', err);
-    const list: ContactInquiry[] = JSON.parse(localStorage.getItem(CONTACT_INQUIRIES_KEY) || '[]');
-    list.push(newInq);
-    localStorage.setItem(CONTACT_INQUIRIES_KEY, JSON.stringify(list));
     return newInq;
+  } catch (err) {
+    console.error('Supabase contact_inquiries save failed:', err);
+    throw err;
   }
 };
 

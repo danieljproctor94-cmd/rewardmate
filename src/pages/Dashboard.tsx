@@ -26,6 +26,7 @@ import { AdvertiserCouponsTab } from '../components/advertiser/AdvertiserCoupons
 import { AdvertiserCreativesSection } from '../components/advertiser/AdvertiserCreativesSection';
 import { AdminCampaignsTab } from '../components/admin/AdminCampaignsTab';
 import { AdminPayoutsTab } from '../components/admin/AdminPayoutsTab';
+import { AdminLeadPipelineTab } from '../components/admin/AdminLeadPipelineTab';
 import { AskAiDrawer } from '../components/AskAiDrawer';
 import { MessagesChatPanel } from '../components/MessagesChatPanel';
 import { toast } from 'sonner';
@@ -34,7 +35,7 @@ import {
   TrendingUp, Check, X, AlertCircle, FolderKanban, Users, Mail, Bell,
   ChevronLeft, ChevronRight, Menu, Sliders, Building, LayoutDashboard,
   Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil,
-  Code, Tag, Wallet, Pause, Play, Sparkles
+  Code, Tag, Wallet, Pause, Play, Sparkles, Kanban
 } from 'lucide-react';
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
@@ -3039,7 +3040,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showAskAi, setShowAskAi] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
   const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
   const [bankSaving, setBankSaving] = useState(false);
   const [affiliateLinks, setAffiliateLinks] = useState<AffiliateLink[]>([]);
@@ -3689,6 +3690,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
             <nav className="flex-1 px-3 space-y-1.5 overflow-y-auto pt-2">
               {[
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                { id: 'leads', label: 'Lead Pipeline', icon: Kanban },
                 { id: 'brands', label: 'Brands', icon: Building },
                 { id: 'campaigns', label: 'Campaigns', icon: FolderKanban },
                 { id: 'invoices', label: 'Brand Invoices', icon: Receipt },
@@ -3701,6 +3703,9 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 const Icon = item.icon;
                 const isActive = activeTab === item.id;
                 const pendingCampsCount = campaigns.filter(c => c.status === 'pending_approval').length;
+                const newLeadsBadgeCount =
+                  contactInquiries.filter(i => !i.replied).length +
+                  profiles.filter(p => p.user_type === 'advertiser' && p.approval_status === 'pending').length;
                 
                 return (
                   <button
@@ -3708,7 +3713,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     onClick={async () => {
                       setActiveTab(item.id as any);
                       setMobileMenuOpen(false);
-                      if (item.id === 'contact-messages') {
+                      if (item.id === 'contact-messages' || item.id === 'leads') {
                         try {
                           const inqs = await getContactInquiries();
                           setContactInquiries(inqs);
@@ -3734,6 +3739,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                       <Icon className={`h-4.5 w-4.5 mr-3 ${isActive ? 'text-white' : 'text-white/80'}`} />
                       <span>{item.label}</span>
                     </div>
+                    {item.id === 'leads' && newLeadsBadgeCount > 0 && (
+                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
+                        {newLeadsBadgeCount}
+                      </span>
+                    )}
                     {item.id === 'campaigns' && pendingCampsCount > 0 && (
                       <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
                         {pendingCampsCount}
@@ -3836,6 +3846,49 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
             >
               <LayoutDashboard className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
               {!isSidebarCollapsed && <span>Overview</span>}
+            </button>
+            <button
+              onClick={async () => {
+                setActiveTab('leads');
+                try {
+                  const inqs = await getContactInquiries();
+                  setContactInquiries(inqs);
+                } catch {
+                  // ignore
+                }
+              }}
+              title="Lead Pipeline"
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3.5'} ${
+                activeTab === 'leads' 
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5' 
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {(() => {
+                const newLeadCount =
+                  contactInquiries.filter(i => !i.replied).length +
+                  profiles.filter(p => p.user_type === 'advertiser' && p.approval_status === 'pending').length;
+                return (
+                  <>
+                    <div className="flex items-center truncate">
+                      <div className="relative flex items-center shrink-0">
+                        <Kanban className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+                        {isSidebarCollapsed && newLeadCount > 0 && (
+                          <span className="absolute -top-1.5 -right-1 bg-amber-400 text-[#020202] text-[8px] font-bold h-3.5 px-1 rounded-full flex items-center justify-center min-w-3.5">
+                            {newLeadCount}
+                          </span>
+                        )}
+                      </div>
+                      {!isSidebarCollapsed && <span>Lead Pipeline</span>}
+                    </div>
+                    {!isSidebarCollapsed && newLeadCount > 0 && (
+                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
+                        {newLeadCount}
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
             </button>
             <button
               onClick={() => setActiveTab('brands')}
@@ -6042,6 +6095,21 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 </form>
               </div>
             </div>
+          )}
+
+          {activeTab === 'leads' && (
+            <AdminLeadPipelineTab
+              adminName={profile?.full_name || 'Admin'}
+              profiles={profiles}
+              onRefreshParent={loadData}
+              onOpenDirectChat={(profileId) => {
+                const match =
+                  contacts.find((c) => c.id === profileId) ||
+                  profiles.find((p) => p.id === profileId);
+                if (match) setSelectedContact(match);
+                setActiveTab('messages');
+              }}
+            />
           )}
 
           {activeTab === 'campaigns' && (
