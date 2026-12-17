@@ -6,6 +6,7 @@ import {
   Clock,
   DollarSign,
   ExternalLink,
+  Eye,
   Globe,
   Kanban,
   List,
@@ -31,6 +32,8 @@ import {
   updateAdminLead,
 } from '../../lib/leadsApi';
 import type { AdminLead, LeadPriority, LeadSource, LeadStage } from '../../lib/leadsApi';
+import { sendGmailMessage } from '../../lib/gmailApi';
+import type { AdminEmailMessage, GmailAlias } from '../../lib/gmailApi';
 import { getWebsiteFaviconUrl } from '../../lib/favicon';
 
 interface AdminLeadPipelineTabProps {
@@ -38,6 +41,12 @@ interface AdminLeadPipelineTabProps {
   profiles: any[];
   onRefreshParent: () => Promise<void>;
   onOpenDirectChat?: (profileId: string) => void;
+  gmailConnected?: boolean;
+  gmailSendFrom?: string;
+  gmailAliases?: GmailAlias[];
+  gmailMessages?: AdminEmailMessage[];
+  onGmailSent?: () => Promise<void>;
+  onOpenGmailTab?: () => void;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -91,6 +100,12 @@ export function AdminLeadPipelineTab({
   profiles,
   onRefreshParent,
   onOpenDirectChat,
+  gmailConnected = false,
+  gmailSendFrom = '',
+  gmailAliases = [],
+  gmailMessages = [],
+  onGmailSent,
+  onOpenGmailTab,
 }: AdminLeadPipelineTabProps) {
   const [leads, setLeads] = useState<AdminLead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,6 +125,13 @@ export function AdminLeadPipelineTab({
   const [savingAction, setSavingAction] = useState(false);
   const [editValueInput, setEditValueInput] = useState('');
   const [editFollowUpInput, setEditFollowUpInput] = useState('');
+
+  // Inline Gmail composer state inside Lead Drawer
+  const [showLeadGmailComposer, setShowLeadGmailComposer] = useState(false);
+  const [leadEmailFrom, setLeadEmailFrom] = useState(gmailSendFrom);
+  const [leadEmailSubject, setLeadEmailSubject] = useState('');
+  const [leadEmailBody, setLeadEmailBody] = useState('');
+  const [sendingLeadEmail, setSendingLeadEmail] = useState(false);
 
   // Add Lead modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -150,8 +172,56 @@ export function AdminLeadPipelineTab({
     if (selectedLead) {
       setEditValueInput(String(selectedLead.estimated_value || 0));
       setEditFollowUpInput(selectedLead.next_follow_up || '');
+      setShowLeadGmailComposer(false);
+      setLeadEmailFrom(gmailSendFrom || '');
+      setLeadEmailSubject(`Reward Mate Australia — ${selectedLead.company_name}`);
+      setLeadEmailBody('');
     }
-  }, [selectedLead?.id]);
+  }, [selectedLead?.id, gmailSendFrom]);
+
+  const selectedLeadEmails = useMemo(() => {
+    if (!selectedLead) return [];
+    const targetEmail = (selectedLead.email || '').trim().toLowerCase();
+    return gmailMessages
+      .filter(
+        (m) =>
+          (m.lead_id && m.lead_id === selectedLead.id) ||
+          (targetEmail &&
+            ((m.contact_email || '').toLowerCase() === targetEmail ||
+              (m.from_email || '').toLowerCase() === targetEmail ||
+              (m.to_email || '').toLowerCase() === targetEmail))
+      )
+      .sort((a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime());
+  }, [selectedLead, gmailMessages]);
+
+  const handleSendLeadGmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLead || !leadEmailBody.trim() || sendingLeadEmail) return;
+    setSendingLeadEmail(true);
+    try {
+      const latestThread = selectedLeadEmails[0];
+      await sendGmailMessage({
+        to: selectedLead.email,
+        subject: leadEmailSubject.trim() || `Reward Mate Australia — ${selectedLead.company_name}`,
+        body_text: leadEmailBody.trim(),
+        send_from_email: leadEmailFrom.trim() || gmailSendFrom || undefined,
+        lead_id: selectedLead.id,
+        thread_id: latestThread?.gmail_thread_id || null,
+        in_reply_to: latestThread?.rfc_message_id || null,
+      });
+      setLeadEmailBody('');
+      setShowLeadGmailComposer(false);
+      if (selectedLead.stage === 'new') {
+        await handleMoveStage(selectedLead, 'contacted');
+      }
+      if (onGmailSent) await onGmailSent();
+      toast.success(`Gmail sent to ${selectedLead.email}!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to send Gmail.');
+    } finally {
+      setSendingLeadEmail(false);
+    }
+  };
 
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -997,6 +1067,27 @@ export function AdminLeadPipelineTab({
 
                 {/* Quick Contact Actions */}
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+                  {gmailConnected ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowLeadGmailComposer((v) => !v)}
+                      className="h-8 px-3.5 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Mail className="h-3.5 w-3.5" />{' '}
+                      {showLeadGmailComposer ? 'Close Gmail Composer' : 'Send via Gmail'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedLeadId(null);
+                        onOpenGmailTab?.();
+                      }}
+                      className="h-8 px-3.5 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Mail className="h-3.5 w-3.5" /> Connect Gmail to Email
+                    </button>
+                  )}
                   <a
                     href={`mailto:${selectedLead.email}?subject=${encodeURIComponent(
                       `Reward Mate Australia — ${selectedLead.company_name}`
@@ -1006,9 +1097,9 @@ export function AdminLeadPipelineTab({
                         handleMoveStage(selectedLead, 'contacted');
                       }
                     }}
-                    className="h-8 px-3.5 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
+                    className="h-8 px-3.5 rounded-full bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <Mail className="h-3.5 w-3.5" /> Reply via Email
+                    <ExternalLink className="h-3 w-3" /> Mail App
                   </a>
                   {selectedLead.linked_profile_id && onOpenDirectChat && (
                     <button
@@ -1023,7 +1114,115 @@ export function AdminLeadPipelineTab({
                     </button>
                   )}
                 </div>
+
+                {/* Inline Gmail Composer inside Lead Drawer */}
+                {gmailConnected && showLeadGmailComposer && (
+                  <form
+                    onSubmit={handleSendLeadGmail}
+                    className="mt-3 p-3.5 rounded-xl bg-white border border-[#0052FF]/25 space-y-2.5 shadow-2xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0052FF]">
+                        Send Gmail Directly
+                      </span>
+                      <span className="text-[10px] text-slate-400">To: {selectedLead.email}</span>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase text-slate-400">
+                        Send From
+                      </label>
+                      <input
+                        list="rm-lead-gmail-aliases"
+                        type="email"
+                        value={leadEmailFrom}
+                        onChange={(e) => setLeadEmailFrom(e.target.value)}
+                        placeholder={gmailSendFrom || 'partnerships@rewardmate.com.au'}
+                        className="w-full h-8 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                      />
+                      <datalist id="rm-lead-gmail-aliases">
+                        {gmailAliases.map((a) => (
+                          <option key={a.email} value={a.email} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <input
+                      type="text"
+                      value={leadEmailSubject}
+                      onChange={(e) => setLeadEmailSubject(e.target.value)}
+                      placeholder="Subject"
+                      className="w-full h-8 px-3 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                    />
+                    <textarea
+                      rows={4}
+                      required
+                      value={leadEmailBody}
+                      onChange={(e) => setLeadEmailBody(e.target.value)}
+                      placeholder={`Hi ${selectedLead.contact_name || selectedLead.company_name}, ...`}
+                      className="w-full p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF]"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowLeadGmailComposer(false)}
+                        className="h-8 px-3 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={sendingLeadEmail || !leadEmailBody.trim()}
+                        className="h-8 px-4 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        <Send className="h-3 w-3" />
+                        {sendingLeadEmail ? 'Sending...' : 'Send Email'}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
+
+              {/* Synced Gmail Thread History for this Lead */}
+              {selectedLeadEmails.length > 0 && (
+                <div className="space-y-2">
+                  <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                    Synced Gmail Thread ({selectedLeadEmails.length})
+                  </label>
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                    {selectedLeadEmails.map((em) => (
+                      <div
+                        key={em.id}
+                        className={`rounded-xl border p-3 space-y-1 text-xs ${
+                          em.direction === 'outbound'
+                            ? 'bg-[#0052FF]/[0.04] border-[#0052FF]/20'
+                            : 'bg-white border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[10px]">
+                          <span className="font-extrabold text-slate-700 truncate">
+                            {em.direction === 'outbound' ? `Sent from ${em.from_email}` : `Reply from ${em.from_email}`}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {em.direction === 'outbound' && em.open_count > 0 && (
+                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
+                                <Eye className="h-2.5 w-2.5" /> {em.open_count}×
+                              </span>
+                            )}
+                            <span className="text-slate-400 font-semibold">
+                              {formatRelativeTime(em.sent_at)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="font-bold text-[#020202] text-[11px] truncate">
+                          {em.subject}
+                        </div>
+                        <p className="text-[11px] text-slate-600 line-clamp-3 whitespace-pre-wrap">
+                          {em.body_text || em.snippet}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Original Inquiry Message */}
               {selectedLead.message && (

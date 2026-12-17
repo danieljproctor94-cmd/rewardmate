@@ -1,10 +1,13 @@
 /// <reference types="@cloudflare/workers-types" />
 
+import { handleGmailRequest, runScheduledGmailSync } from './gmail';
+
 interface Env {
   ASSETS: Fetcher;
   AI?: Ai;
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
 const DEFAULT_SUPABASE_URL = 'https://hfgvggvbbtzroeidwhcu.supabase.co';
@@ -14,7 +17,7 @@ const DEFAULT_SUPABASE_ANON_KEY =
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, X-RewardMate-Secret',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-RewardMate-Secret',
 };
 
 function detectDevice(ua: string): string {
@@ -279,6 +282,11 @@ export default {
     }
 
     // 0. Healthcheck & Click-Host Housekeeping
+    if (pathname.startsWith('/api/gmail/')) {
+      const gmailResponse = await handleGmailRequest(request, env, url);
+      if (gmailResponse) return gmailResponse;
+    }
+
     if (pathname === '/health') {
       return Response.json(
         {
@@ -653,5 +661,9 @@ export default {
 
     // 4. Static SPA Assets fallback (rewardmate.com.au / app.rewardmate.com.au)
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runScheduledGmailSync(env));
   },
 };

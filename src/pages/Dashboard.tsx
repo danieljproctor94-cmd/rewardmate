@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react';
+import { useState, useEffect, useRef, useCallback, Fragment } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import PublisherDashboard from './PublisherDashboard';
@@ -27,6 +27,16 @@ import { AdvertiserCreativesSection } from '../components/advertiser/AdvertiserC
 import { AdminCampaignsTab } from '../components/admin/AdminCampaignsTab';
 import { AdminPayoutsTab } from '../components/admin/AdminPayoutsTab';
 import { AdminLeadPipelineTab } from '../components/admin/AdminLeadPipelineTab';
+import { AdminGmailTab } from '../components/admin/AdminGmailTab';
+import {
+  exchangeGmailOAuthCode,
+  getAdminEmailMessages,
+  getGmailConnection,
+  subscribeToAdminEmails,
+  syncGmailInbox,
+  verifyGmailOAuthState,
+} from '../lib/gmailApi';
+import type { AdminEmailMessage, AdminGmailConnection } from '../lib/gmailApi';
 import { AskAiDrawer } from '../components/AskAiDrawer';
 import { MessagesChatPanel } from '../components/MessagesChatPanel';
 import { toast } from 'sonner';
@@ -35,7 +45,7 @@ import {
   TrendingUp, Check, X, AlertCircle, FolderKanban, Users, Mail, Bell,
   ChevronLeft, ChevronRight, Menu, Sliders, Building, LayoutDashboard,
   Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil,
-  Code, Tag, Wallet, Pause, Play, Sparkles, Kanban
+  Code, Tag, Wallet, Pause, Play, Sparkles, Kanban, Inbox
 } from 'lucide-react';
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
@@ -3040,12 +3050,160 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showAskAi, setShowAskAi] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'gmail' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
   const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
   const [bankSaving, setBankSaving] = useState(false);
   const [affiliateLinks, setAffiliateLinks] = useState<AffiliateLink[]>([]);
   const [messageFilter, setMessageFilter] = useState<'all' | 'brands' | 'affiliates'>('all');
   const [adminChartRange, setAdminChartRange] = useState<'1m' | '3m' | '6m' | '12m' | 'ytd'>('3m');
+
+  // Admin Gmail Integration & Background Sync State
+  const [gmailConnection, setGmailConnection] = useState<AdminGmailConnection | null>(null);
+  const [gmailEmails, setGmailEmails] = useState<AdminEmailMessage[]>([]);
+  const [gmailSyncing, setGmailSyncing] = useState(false);
+  const gmailSyncInFlightRef = useRef(false);
+  const lastGmailSyncMsRef = useRef(0);
+  const oauthHandledRef = useRef(false);
+
+  const loadGmailData = useCallback(async () => {
+    try {
+      const [conn, msgs] = await Promise.all([
+        getGmailConnection(),
+        getAdminEmailMessages({ limit: 300 }),
+      ]);
+      setGmailConnection(conn);
+      setGmailEmails(msgs);
+    } catch {
+      // ignore initial load failures
+    }
+  }, []);
+
+  const runGmailSync = useCallback(
+    async (silent = true) => {
+      if (gmailSyncInFlightRef.current) return;
+      gmailSyncInFlightRef.current = true;
+      setGmailSyncing(true);
+      try {
+        const res = await syncGmailInbox();
+        lastGmailSyncMsRef.current = Date.now();
+        await loadGmailData();
+        if (!silent) {
+          toast.success(
+            res.synced > 0
+              ? `Synced ${res.synced} new Gmail message${res.synced === 1 ? '' : 's'}!`
+              : 'Gmail inbox is up to date.'
+          );
+        } else if (res.new_inbound > 0) {
+          toast.info(
+            `Gmail background sync: ${res.new_inbound} new inbound email${res.new_inbound === 1 ? '' : 's'}.`
+          );
+        }
+      } catch (err: any) {
+        if (!silent) {
+          toast.error(err?.message || 'Gmail sync failed.');
+        }
+      } finally {
+        gmailSyncInFlightRef.current = false;
+        setGmailSyncing(false);
+      }
+    },
+    [loadGmailData]
+  );
+
+  // Initial Gmail load + Realtime inbox subscription
+  useEffect(() => {
+    loadGmailData();
+    const unsub = subscribeToAdminEmails(() => {
+      getAdminEmailMessages({ limit: 300 }).then(setGmailEmails).catch(() => {});
+    });
+    return unsub;
+  }, [loadGmailData]);
+
+  // Handle Google OAuth callback query params (?tab=gmail&gmail_oauth_code=...)
+  useEffect(() => {
+    if (oauthHandledRef.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    const code = params.get('gmail_oauth_code');
+    const state = params.get('gmail_oauth_state');
+    const oauthErr = params.get('gmail_oauth_error');
+
+    if (tabParam === 'gmail') {
+      setActiveTab('gmail');
+    }
+
+    if (!code && !oauthErr) return;
+    oauthHandledRef.current = true;
+
+    const cleanUrl = `${window.location.pathname}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    if (oauthErr) {
+      toast.error(`Google OAuth cancelled or failed: ${oauthErr}`);
+      return;
+    }
+
+    if (!verifyGmailOAuthState(state)) {
+      toast.error('Gmail OAuth state mismatch. Please click Connect Gmail again.');
+      return;
+    }
+
+    (async () => {
+      try {
+        toast.info('Completing Gmail connection...');
+        const res = await exchangeGmailOAuthCode(code!);
+        await loadGmailData();
+        toast.success(`Connected Gmail (${res.gmail_email})! Syncing recent messages...`);
+        await runGmailSync(true);
+      } catch (err: any) {
+        toast.error(err?.message || 'Failed to finish Gmail OAuth connection.');
+      }
+    })();
+  }, [loadGmailData, runGmailSync]);
+
+  // Background Sync Engine — runs silently across ALL Admin tabs while connected
+  useEffect(() => {
+    if (!gmailConnection?.gmail_email || !gmailConnection.auto_sync_enabled) return;
+
+    const intervalMinutes = Math.max(1, Number(gmailConnection.sync_interval_minutes) || 2);
+    const intervalMs = intervalMinutes * 60_000;
+
+    // Trigger an initial background sync shortly after load if stale (> 60s)
+    const lastSyncedMs = gmailConnection.last_synced_at
+      ? new Date(gmailConnection.last_synced_at).getTime()
+      : 0;
+    let bootTimer: number | undefined;
+    if (Date.now() - Math.max(lastSyncedMs, lastGmailSyncMsRef.current) > 60_000) {
+      bootTimer = window.setTimeout(() => {
+        if (!document.hidden) runGmailSync(true);
+      }, 2500);
+    }
+
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        runGmailSync(true);
+      }
+    }, intervalMs);
+
+    const onVisibility = () => {
+      if (!document.hidden && Date.now() - lastGmailSyncMsRef.current > 60_000) {
+        runGmailSync(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      if (bootTimer) window.clearTimeout(bootTimer);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [
+    gmailConnection?.gmail_email,
+    gmailConnection?.auto_sync_enabled,
+    gmailConnection?.sync_interval_minutes,
+    gmailConnection?.last_synced_at,
+    runGmailSync,
+  ]);
 
   // Account Settings Form State
   const [settingsFullName, setSettingsFullName] = useState(profile?.full_name || '');
@@ -3691,6 +3849,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               {[
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
                 { id: 'leads', label: 'Lead Pipeline', icon: Kanban },
+                { id: 'gmail', label: 'Gmail Inbox', icon: Inbox },
                 { id: 'brands', label: 'Brands', icon: Building },
                 { id: 'campaigns', label: 'Campaigns', icon: FolderKanban },
                 { id: 'invoices', label: 'Brand Invoices', icon: Receipt },
@@ -3706,6 +3865,9 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 const newLeadsBadgeCount =
                   contactInquiries.filter(i => !i.replied).length +
                   profiles.filter(p => p.user_type === 'advertiser' && p.approval_status === 'pending').length;
+                const unreadGmailCount = gmailEmails.filter(
+                  (m) => m.direction === 'inbound' && !m.is_read_by_admin
+                ).length;
                 
                 return (
                   <button
@@ -3742,6 +3904,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     {item.id === 'leads' && newLeadsBadgeCount > 0 && (
                       <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
                         {newLeadsBadgeCount}
+                      </span>
+                    )}
+                    {item.id === 'gmail' && unreadGmailCount > 0 && (
+                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
+                        {unreadGmailCount}
                       </span>
                     )}
                     {item.id === 'campaigns' && pendingCampsCount > 0 && (
@@ -3884,6 +4051,44 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     {!isSidebarCollapsed && newLeadCount > 0 && (
                       <span className="bg-amber-400 text-[#020202] text-[9px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
                         {newLeadCount}
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('gmail');
+                loadGmailData();
+              }}
+              title="Gmail Inbox"
+              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3.5'} ${
+                activeTab === 'gmail'
+                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5'
+                  : 'text-white/85 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {(() => {
+                const unreadGmail = gmailEmails.filter(
+                  (m) => m.direction === 'inbound' && !m.is_read_by_admin
+                ).length;
+                return (
+                  <>
+                    <div className="flex items-center truncate">
+                      <div className="relative flex items-center shrink-0">
+                        <Inbox className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
+                        {isSidebarCollapsed && unreadGmail > 0 && (
+                          <span className="absolute -top-1.5 -right-1 bg-amber-400 text-[#020202] text-[8px] font-bold h-3.5 px-1 rounded-full flex items-center justify-center min-w-3.5">
+                            {unreadGmail}
+                          </span>
+                        )}
+                      </div>
+                      {!isSidebarCollapsed && <span>Gmail Inbox</span>}
+                    </div>
+                    {!isSidebarCollapsed && unreadGmail > 0 && (
+                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
+                        {unreadGmail}
                       </span>
                     )}
                   </>
@@ -6109,6 +6314,23 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 if (match) setSelectedContact(match);
                 setActiveTab('messages');
               }}
+              gmailConnected={Boolean(gmailConnection?.gmail_email)}
+              gmailSendFrom={gmailConnection?.send_from_email || gmailConnection?.gmail_email || ''}
+              gmailAliases={gmailConnection?.send_from_aliases || []}
+              gmailMessages={gmailEmails}
+              onGmailSent={loadGmailData}
+              onOpenGmailTab={() => setActiveTab('gmail')}
+            />
+          )}
+
+          {activeTab === 'gmail' && (
+            <AdminGmailTab
+              connection={gmailConnection}
+              messages={gmailEmails}
+              syncing={gmailSyncing}
+              onSyncNow={runGmailSync}
+              onConnectionChange={setGmailConnection}
+              onMessagesChange={loadGmailData}
             />
           )}
 

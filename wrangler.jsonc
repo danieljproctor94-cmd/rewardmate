@@ -18,6 +18,9 @@
   "ai": {
     "binding": "AI"
   },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   "compatibility_flags": [
     "nodejs_compat"
   ]
