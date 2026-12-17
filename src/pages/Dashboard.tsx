@@ -27,25 +27,34 @@ import { AdvertiserCreativesSection } from '../components/advertiser/AdvertiserC
 import { AdminCampaignsTab } from '../components/admin/AdminCampaignsTab';
 import { AdminPayoutsTab } from '../components/admin/AdminPayoutsTab';
 import { AdminLeadPipelineTab } from '../components/admin/AdminLeadPipelineTab';
-import { AdminGmailTab } from '../components/admin/AdminGmailTab';
+import { ContactEmailThreadPanel } from '../components/admin/ContactEmailThreadPanel';
+import { EmailTemplatesModal } from '../components/admin/EmailTemplatesModal';
+import { GmailSettingsModal } from '../components/admin/GmailSettingsModal';
 import {
   exchangeGmailOAuthCode,
   getAdminEmailMessages,
+  getAdminEmailTemplates,
   getGmailConnection,
+  markAllAdminEmailsRead,
+  markEmailMessageRead,
   subscribeToAdminEmails,
   syncGmailInbox,
   verifyGmailOAuthState,
 } from '../lib/gmailApi';
-import type { AdminEmailMessage, AdminGmailConnection } from '../lib/gmailApi';
+import type {
+  AdminEmailMessage,
+  AdminEmailTemplate,
+  AdminGmailConnection,
+} from '../lib/gmailApi';
 import { AskAiDrawer } from '../components/AskAiDrawer';
 import { MessagesChatPanel } from '../components/MessagesChatPanel';
 import { toast } from 'sonner';
 import { 
   LogOut, DollarSign, MousePointer, Plus, 
-  TrendingUp, Check, X, AlertCircle, FolderKanban, Users, Mail, Bell,
+  TrendingUp, Check, CheckCheck, X, AlertCircle, FolderKanban, Users, Mail, Bell,
   ChevronLeft, ChevronRight, Menu, Sliders, Building, LayoutDashboard,
   Image as ImageIcon, Receipt, Download, Phone, MapPin, Pencil,
-  Code, Tag, Wallet, Pause, Play, Sparkles, Kanban, Inbox
+  Code, Tag, Wallet, Pause, Play, Sparkles, Kanban, FileText, RefreshCw, Settings, MessageSquare
 } from 'lucide-react';
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
@@ -3050,29 +3059,47 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showAskAi, setShowAskAi] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'gmail' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'leads' | 'brands' | 'campaigns' | 'invoices' | 'payouts' | 'affiliates' | 'messages' | 'settings' | 'contact-messages'>('overview');
   const [platformBank, setPlatformBank] = useState<PlatformBankDetails>(DEFAULT_BANK_DETAILS);
   const [bankSaving, setBankSaving] = useState(false);
   const [affiliateLinks, setAffiliateLinks] = useState<AffiliateLink[]>([]);
   const [messageFilter, setMessageFilter] = useState<'all' | 'brands' | 'affiliates'>('all');
   const [adminChartRange, setAdminChartRange] = useState<'1m' | '3m' | '6m' | '12m' | 'ytd'>('3m');
 
-  // Admin Gmail Integration & Background Sync State
+  // Admin Email (Leads & Brands) + Templates + Background Reply Sync State
   const [gmailConnection, setGmailConnection] = useState<AdminGmailConnection | null>(null);
   const [gmailEmails, setGmailEmails] = useState<AdminEmailMessage[]>([]);
+  const [emailTemplates, setEmailTemplates] = useState<AdminEmailTemplate[]>([]);
   const [gmailSyncing, setGmailSyncing] = useState(false);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [showGmailSettingsModal, setShowGmailSettingsModal] = useState(false);
+  const [emailBrandProfile, setEmailBrandProfile] = useState<any | null>(null);
+  const [deepLinkLeadId, setDeepLinkLeadId] = useState<string | null>(null);
+  const [showReplyNotifs, setShowReplyNotifs] = useState(false);
+  const [dismissedReplyBannerIds, setDismissedReplyBannerIds] = useState<string[]>([]);
   const gmailSyncInFlightRef = useRef(false);
   const lastGmailSyncMsRef = useRef(0);
   const oauthHandledRef = useRef(false);
 
+  const loadEmailTemplates = useCallback(async () => {
+    try {
+      const tpls = await getAdminEmailTemplates();
+      setEmailTemplates(tpls);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const loadGmailData = useCallback(async () => {
     try {
-      const [conn, msgs] = await Promise.all([
+      const [conn, msgs, tpls] = await Promise.all([
         getGmailConnection(),
         getAdminEmailMessages({ limit: 300 }),
+        getAdminEmailTemplates(),
       ]);
       setGmailConnection(conn);
       setGmailEmails(msgs);
+      setEmailTemplates(tpls);
     } catch {
       // ignore initial load failures
     }
@@ -3090,17 +3117,17 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         if (!silent) {
           toast.success(
             res.synced > 0
-              ? `Synced ${res.synced} new Gmail message${res.synced === 1 ? '' : 's'}!`
-              : 'Gmail inbox is up to date.'
+              ? `Synced ${res.synced} new email${res.synced === 1 ? '' : 's'}!`
+              : 'All lead & brand emails are up to date.'
           );
         } else if (res.new_inbound > 0) {
           toast.info(
-            `Gmail background sync: ${res.new_inbound} new inbound email${res.new_inbound === 1 ? '' : 's'}.`
+            `New email repl${res.new_inbound === 1 ? 'y' : 'ies'} received (${res.new_inbound}) — see top notification bar.`
           );
         }
       } catch (err: any) {
         if (!silent) {
-          toast.error(err?.message || 'Gmail sync failed.');
+          toast.error(err?.message || 'Email sync failed.');
         }
       } finally {
         gmailSyncInFlightRef.current = false;
@@ -3110,33 +3137,35 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
     [loadGmailData]
   );
 
-  // Initial Gmail load + Realtime inbox subscription
+  // Initial Gmail & templates load + Realtime email reply & read-receipt subscription
   useEffect(() => {
     loadGmailData();
-    const unsub = subscribeToAdminEmails(() => {
-      getAdminEmailMessages({ limit: 300 }).then(setGmailEmails).catch(() => {});
-    });
+    const unsub = subscribeToAdminEmails(
+      () => {
+        getAdminEmailMessages({ limit: 300 }).then(setGmailEmails).catch(() => {});
+      },
+      (openedMsg) => {
+        toast.info(
+          `Read receipt: ${openedMsg.contact_email || openedMsg.to_email} opened "${openedMsg.subject}"`,
+          { duration: 5000 }
+        );
+      }
+    );
     return unsub;
   }, [loadGmailData]);
 
-  // Handle Google OAuth callback query params (?tab=gmail&gmail_oauth_code=...)
+  // Handle Google OAuth callback query params (?gmail_oauth_code=...)
   useEffect(() => {
     if (oauthHandledRef.current || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    const tabParam = params.get('tab');
     const code = params.get('gmail_oauth_code');
     const state = params.get('gmail_oauth_state');
     const oauthErr = params.get('gmail_oauth_error');
 
-    if (tabParam === 'gmail') {
-      setActiveTab('gmail');
-    }
-
     if (!code && !oauthErr) return;
     oauthHandledRef.current = true;
 
-    const cleanUrl = `${window.location.pathname}`;
-    window.history.replaceState({}, '', cleanUrl);
+    window.history.replaceState({}, '', `${window.location.pathname}`);
 
     if (oauthErr) {
       toast.error(`Google OAuth cancelled or failed: ${oauthErr}`);
@@ -3153,7 +3182,8 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         toast.info('Completing Gmail connection...');
         const res = await exchangeGmailOAuthCode(code!);
         await loadGmailData();
-        toast.success(`Connected Gmail (${res.gmail_email})! Syncing recent messages...`);
+        setShowGmailSettingsModal(true);
+        toast.success(`Connected Gmail (${res.gmail_email})! Syncing recent replies...`);
         await runGmailSync(true);
       } catch (err: any) {
         toast.error(err?.message || 'Failed to finish Gmail OAuth connection.');
@@ -3800,6 +3830,96 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       sender_id: m.sender_id
     }));
 
+  // Brand & Lead Email Reply Notifications for Admin
+  const advertiserProfiles = profiles.filter((p) => p.user_type === 'advertiser');
+
+  const getBrandUnreadReplyCount = (brand: any): number => {
+    const emails = [brand.contact_email, brand.email]
+      .filter(Boolean)
+      .map((e: string) => e.trim().toLowerCase());
+    return gmailEmails.filter(
+      (m) =>
+        m.direction === 'inbound' &&
+        !m.is_read_by_admin &&
+        (m.lead_id === `adv:${brand.id}` ||
+          emails.includes((m.contact_email || '').toLowerCase()) ||
+          emails.includes((m.from_email || '').toLowerCase()))
+    ).length;
+  };
+
+  const getBrandReadReceipt = (brand: any) => {
+    const emails = [brand.contact_email, brand.email]
+      .filter(Boolean)
+      .map((e: string) => e.trim().toLowerCase());
+    const trackedOutbound = gmailEmails
+      .filter(
+        (m) =>
+          m.direction === 'outbound' &&
+          Boolean(m.tracking_id) &&
+          (m.lead_id === `adv:${brand.id}` ||
+            emails.includes((m.contact_email || '').toLowerCase()) ||
+            emails.includes((m.to_email || '').toLowerCase()))
+      )
+      .sort((a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime());
+    if (trackedOutbound.length === 0) return null;
+    return {
+      openCount: trackedOutbound[0].open_count || 0,
+      lastOpenedAt: trackedOutbound[0].last_opened_at,
+    };
+  };
+
+  const unreadEmailReplies = gmailEmails
+    .filter((m) => m.direction === 'inbound' && !m.is_read_by_admin)
+    .sort((a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime())
+    .map((m) => {
+      const fromLower = (m.contact_email || m.from_email || '').trim().toLowerCase();
+      const matchedBrand = advertiserProfiles.find(
+        (b) =>
+          m.lead_id === `adv:${b.id}` ||
+          (b.contact_email || '').trim().toLowerCase() === fromLower ||
+          (b.email || '').trim().toLowerCase() === fromLower
+      );
+      const matchedInquiry = contactInquiries.find(
+        (inq) =>
+          m.lead_id === `inq:${inq.id}` ||
+          (inq.email || '').trim().toLowerCase() === fromLower
+      );
+      return {
+        message: m,
+        kind: matchedBrand ? ('brand' as const) : ('lead' as const),
+        brand: matchedBrand || null,
+        displayName:
+          matchedBrand?.business_name ||
+          matchedBrand?.full_name ||
+          matchedInquiry?.company ||
+          matchedInquiry?.full_name ||
+          m.contact_email ||
+          m.from_email,
+        senderEmail: m.contact_email || m.from_email,
+      };
+    });
+
+  const visibleReplyBannerItems = unreadEmailReplies.filter(
+    (item) => !dismissedReplyBannerIds.includes(item.message.id)
+  );
+
+  const handleOpenEmailReply = async (item: (typeof unreadEmailReplies)[number]) => {
+    setShowReplyNotifs(false);
+    try {
+      await markEmailMessageRead(item.message.id);
+      loadGmailData();
+    } catch {
+      // ignore
+    }
+    if (item.brand) {
+      setActiveTab('brands');
+      setEmailBrandProfile(item.brand);
+    } else {
+      setDeepLinkLeadId(item.message.lead_id || item.senderEmail);
+      setActiveTab('leads');
+    }
+  };
+
   return (
     <div className="flex h-screen overflow-hidden w-full bg-[#FAFAFA] text-[#181818] font-sans selection:bg-[#0052FF]/15">
       
@@ -3849,7 +3969,6 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               {[
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
                 { id: 'leads', label: 'Lead Pipeline', icon: Kanban },
-                { id: 'gmail', label: 'Gmail Inbox', icon: Inbox },
                 { id: 'brands', label: 'Brands', icon: Building },
                 { id: 'campaigns', label: 'Campaigns', icon: FolderKanban },
                 { id: 'invoices', label: 'Brand Invoices', icon: Receipt },
@@ -3865,9 +3984,6 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 const newLeadsBadgeCount =
                   contactInquiries.filter(i => !i.replied).length +
                   profiles.filter(p => p.user_type === 'advertiser' && p.approval_status === 'pending').length;
-                const unreadGmailCount = gmailEmails.filter(
-                  (m) => m.direction === 'inbound' && !m.is_read_by_admin
-                ).length;
                 
                 return (
                   <button
@@ -3904,11 +4020,6 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     {item.id === 'leads' && newLeadsBadgeCount > 0 && (
                       <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
                         {newLeadsBadgeCount}
-                      </span>
-                    )}
-                    {item.id === 'gmail' && unreadGmailCount > 0 && (
-                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold h-4 px-1.5 rounded-full flex items-center justify-center min-w-4">
-                        {unreadGmailCount}
                       </span>
                     )}
                     {item.id === 'campaigns' && pendingCampsCount > 0 && (
@@ -4051,44 +4162,6 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     {!isSidebarCollapsed && newLeadCount > 0 && (
                       <span className="bg-amber-400 text-[#020202] text-[9px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
                         {newLeadCount}
-                      </span>
-                    )}
-                  </>
-                );
-              })()}
-            </button>
-            <button
-              onClick={() => {
-                setActiveTab('gmail');
-                loadGmailData();
-              }}
-              title="Gmail Inbox"
-              className={`w-full flex items-center py-2.5 rounded-[10px] text-xs font-semibold transition-all cursor-pointer ${isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3.5'} ${
-                activeTab === 'gmail'
-                  ? 'bg-white/20 text-white border-l-4 border-[#38BDF8] pl-2.5'
-                  : 'text-white/85 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              {(() => {
-                const unreadGmail = gmailEmails.filter(
-                  (m) => m.direction === 'inbound' && !m.is_read_by_admin
-                ).length;
-                return (
-                  <>
-                    <div className="flex items-center truncate">
-                      <div className="relative flex items-center shrink-0">
-                        <Inbox className={`h-4.5 w-4.5 text-white shrink-0 ${isSidebarCollapsed ? '' : 'mr-3'}`} />
-                        {isSidebarCollapsed && unreadGmail > 0 && (
-                          <span className="absolute -top-1.5 -right-1 bg-amber-400 text-[#020202] text-[8px] font-bold h-3.5 px-1 rounded-full flex items-center justify-center min-w-3.5">
-                            {unreadGmail}
-                          </span>
-                        )}
-                      </div>
-                      {!isSidebarCollapsed && <span>Gmail Inbox</span>}
-                    </div>
-                    {!isSidebarCollapsed && unreadGmail > 0 && (
-                      <span className="bg-amber-400 text-[#020202] text-[9px] font-bold px-2 py-0.5 rounded-full select-none shrink-0 ml-2">
-                        {unreadGmail}
                       </span>
                     )}
                   </>
@@ -4276,14 +4349,147 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               <Sparkles className="h-4 w-4 text-violet-200 group-hover:rotate-12 transition-transform duration-300" />
               <span>Ask AI</span>
             </button>
-            <div className="flex items-center space-x-4">
-              {/* Mail dropdown */}
+            <div className="flex items-center space-x-3">
+              {/* Top Admin Email Reply Notifications Bell */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowReplyNotifs((v) => !v);
+                    setShowMessages(false);
+                  }}
+                  title="New Lead & Brand Email Replies"
+                  className="relative p-1.5 text-slate-500 hover:text-[#0052FF] transition-colors cursor-pointer"
+                >
+                  <Bell className="h-4.5 w-4.5" />
+                  {unreadEmailReplies.length > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 bg-emerald-500 text-white text-[8px] font-black h-4 px-1 rounded-full flex items-center justify-center min-w-4 border border-white animate-pulse">
+                      {unreadEmailReplies.length}
+                    </span>
+                  )}
+                </button>
+
+                {showReplyNotifs && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-40"
+                      onClick={() => setShowReplyNotifs(false)}
+                    />
+                    <div className="absolute right-0 mt-3 w-96 max-w-[92vw] bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden text-slate-800 animate-in fade-in slide-in-from-top-2 duration-200 text-left">
+                      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-extrabold text-[#020202]">
+                            Email Reply Notifications ({unreadEmailReplies.length})
+                          </div>
+                          <div className="text-[10px] text-slate-500 font-medium">
+                            New replies from Leads &amp; Brands
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {gmailConnection?.gmail_email && (
+                            <button
+                              type="button"
+                              disabled={gmailSyncing}
+                              onClick={() => runGmailSync(false)}
+                              className="h-7 px-2.5 rounded-full bg-white border border-slate-200 hover:border-[#0052FF]/40 text-[10px] font-bold text-slate-600 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <RefreshCw className={`h-3 w-3 ${gmailSyncing ? 'animate-spin' : ''}`} />
+                              Sync
+                            </button>
+                          )}
+                          {unreadEmailReplies.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await markAllAdminEmailsRead();
+                                await loadGmailData();
+                                toast.success('All email reply notifications marked read.');
+                              }}
+                              className="text-[10px] font-bold text-[#0052FF] hover:underline cursor-pointer px-1"
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                        {unreadEmailReplies.length === 0 ? (
+                          <div className="py-8 px-4 text-center space-y-2">
+                            <div className="text-xs font-bold text-slate-500">
+                              No unread email replies
+                            </div>
+                            <p className="text-[11px] text-slate-400">
+                              {gmailConnection?.gmail_email
+                                ? 'Background sync is active — new Lead & Brand replies will appear here and at the top.'
+                                : 'Connect Gmail in settings to receive live Lead & Brand reply alerts.'}
+                            </p>
+                            {!gmailConnection?.gmail_email && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowReplyNotifs(false);
+                                  setShowGmailSettingsModal(true);
+                                }}
+                                className="h-7 px-3 rounded-full bg-[#0052FF] text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                Connect Gmail
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          unreadEmailReplies.map((item) => (
+                            <button
+                              key={item.message.id}
+                              type="button"
+                              onClick={() => handleOpenEmailReply(item)}
+                              className="w-full text-left p-3.5 hover:bg-blue-50/40 transition-colors cursor-pointer space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase shrink-0 ${
+                                      item.kind === 'brand'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-[#0052FF]/10 text-[#0052FF]'
+                                    }`}
+                                  >
+                                    {item.kind === 'brand' ? 'Brand' : 'Lead'}
+                                  </span>
+                                  <span className="text-xs font-extrabold text-[#020202] truncate">
+                                    {item.displayName}
+                                  </span>
+                                </div>
+                                <span className="text-[10px] text-slate-400 font-semibold shrink-0">
+                                  {new Date(item.message.sent_at).toLocaleTimeString('en-AU', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                              <div className="text-[11px] font-bold text-[#0052FF] truncate">
+                                {item.message.subject}
+                              </div>
+                              <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                {item.message.snippet || item.message.body_text}
+                              </p>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Portal Chat Mail dropdown */}
               <div className="relative">
                 <button 
                   onClick={() => {
                     setShowMessages(!showMessages);
+                    setShowReplyNotifs(false);
                   }}
-                  title="Messages"
+                  title="Portal Messages"
                   className="relative p-1.5 text-slate-455 hover:text-slate-800 transition-colors cursor-pointer"
                 >
                   <Mail className="h-4.5 w-4.5" />
@@ -4409,7 +4615,87 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
 
         {/* 3. SCROLLABLE CONTENT AREA */}
         <main className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6 bg-slate-50">
-          
+
+          {/* LIVE TOP ADMIN REPLY NOTIFICATION BAR (appears automatically when new Lead/Brand replies arrive) */}
+          {visibleReplyBannerItems.length > 0 && (() => {
+            const latestReply = visibleReplyBannerItems[0];
+            return (
+              <div className="rounded-2xl bg-gradient-to-r from-[#0052FF] to-[#1D4ED8] text-white p-4 shadow-md border border-blue-400/30 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-in slide-in-from-top-2 duration-200 text-left">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="h-9 w-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 mt-0.5">
+                    <Bell className="h-4.5 w-4.5 text-amber-300 animate-bounce" />
+                  </div>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400 text-[#020202]">
+                        {visibleReplyBannerItems.length === 1
+                          ? 'New Email Reply'
+                          : `${visibleReplyBannerItems.length} New Email Replies`}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white/15 text-white">
+                        {latestReply.kind === 'brand' ? 'Brand' : 'Lead'}
+                      </span>
+                      <span className="text-xs font-extrabold text-white truncate">
+                        {latestReply.displayName}
+                      </span>
+                      <span className="text-[11px] text-white/75 truncate">
+                        ({latestReply.senderEmail})
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-white/95 truncate">
+                      {latestReply.message.subject} —{' '}
+                      <span className="font-normal text-white/80">
+                        {latestReply.message.snippet || latestReply.message.body_text}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEmailReply(latestReply)}
+                    className="h-8 px-4 rounded-full bg-white text-[#0052FF] hover:bg-blue-50 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Open &amp; Reply
+                  </button>
+                  {visibleReplyBannerItems.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowReplyNotifs(true)}
+                      className="h-8 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                    >
+                      View All ({visibleReplyBannerItems.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await markEmailMessageRead(latestReply.message.id);
+                      await loadGmailData();
+                    }}
+                    className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-[11px] font-bold cursor-pointer transition-colors"
+                  >
+                    Mark Read
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDismissedReplyBannerIds((prev) => [
+                        ...prev,
+                        ...visibleReplyBannerItems.map((i) => i.message.id),
+                      ])
+                    }
+                    className="p-1.5 rounded-full hover:bg-white/15 text-white/80 hover:text-white cursor-pointer"
+                    title="Dismiss banner"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Tab Contents */}
           {activeTab === 'overview' && (
             <div className="space-y-6 animate-in fade-in duration-300 font-sans text-left">
@@ -4845,27 +5131,44 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 font-sans">Brand Management</h3>
-                    <p className="text-xs text-slate-550 font-medium">Monitor active advertiser brands, view their balance, active campaigns, and connected affiliates.</p>
+                    <p className="text-xs text-slate-550 font-medium">Monitor active advertiser brands, email contacts using templates, and manage connected affiliates.</p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setNewUserType('advertiser');
-                      setNewUserFullName('');
-                      setNewUserEmail('');
-                      setNewUserBalance('0.00');
-                      setNewUserBusiness('');
-                      setNewUserWebsite('');
-                      setNewUserContactEmail('');
-                      setNewUserContactPhone('');
-                      setNewUserContactRole('');
-                      setNewUserBusinessAddress('');
-                      setNewUserAbn('');
-                      setShowAddUserModal(true);
-                    }}
-                    className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm self-start sm:self-center"
-                  >
-                    <Plus className="h-4 w-4" /> Setup New Brand
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplatesModal(true)}
+                      className="bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] font-bold text-xs h-9 px-3.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Email Templates
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowGmailSettingsModal(true)}
+                      className="bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] font-bold text-xs h-9 px-3.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    >
+                      <Settings className="h-3.5 w-3.5" />{' '}
+                      {gmailConnection?.gmail_email ? 'Email Settings' : 'Connect Gmail'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setNewUserType('advertiser');
+                        setNewUserFullName('');
+                        setNewUserEmail('');
+                        setNewUserBalance('0.00');
+                        setNewUserBusiness('');
+                        setNewUserWebsite('');
+                        setNewUserContactEmail('');
+                        setNewUserContactPhone('');
+                        setNewUserContactRole('');
+                        setNewUserBusinessAddress('');
+                        setNewUserAbn('');
+                        setShowAddUserModal(true);
+                      }}
+                      className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
+                    >
+                      <Plus className="h-4 w-4" /> Setup New Brand
+                    </button>
+                  </div>
                 </div>
 
                 <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -4921,16 +5224,44 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                         </div>
                                       )}
                                       <div className="space-y-0.5 min-w-0">
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
                                           <span className="font-bold text-slate-800 truncate">{p.business_name || p.full_name || 'No Name'}</span>
                                           {p.approval_status === 'pending' && (
                                             <span className="bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0">
                                               Pending Review
                                             </span>
                                           )}
+                                          {getBrandUnreadReplyCount(p) > 0 && (
+                                            <span className="bg-emerald-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shrink-0 animate-pulse">
+                                              {getBrandUnreadReplyCount(p)} New Reply
+                                            </span>
+                                          )}
+                                          {(() => {
+                                            const rr = getBrandReadReceipt(p);
+                                            if (!rr) return null;
+                                            return rr.openCount > 0 ? (
+                                              <span
+                                                className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0"
+                                                title={
+                                                  rr.lastOpenedAt
+                                                    ? `Email read ${rr.openCount}× · Last opened ${new Date(rr.lastOpenedAt).toLocaleString('en-AU')}`
+                                                    : `Email read ${rr.openCount}×`
+                                                }
+                                              >
+                                                <CheckCheck className="h-2.5 w-2.5" /> Read{rr.openCount > 1 ? ` ${rr.openCount}×` : ''}
+                                              </span>
+                                            ) : (
+                                              <span
+                                                className="inline-flex items-center gap-0.5 bg-slate-100 text-slate-500 text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
+                                                title="Last tracked email delivered — not opened yet"
+                                              >
+                                                <Check className="h-2.5 w-2.5" /> Unread
+                                              </span>
+                                            );
+                                          })()}
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[10px] text-slate-455">
-                                          <span className="truncate">{p.email}</span>
+                                          <span className="truncate">{p.contact_email || p.email}</span>
                                           <span className="text-[9px] bg-slate-100 text-slate-500 font-mono font-bold px-1 rounded">
                                             {formatUserId(p.id)}
                                           </span>
@@ -4969,7 +5300,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                     </div>
                                   </td>
                                   <td className="py-4 px-6 font-sans text-center" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex items-center justify-center gap-2">
+                                    <div className="flex items-center justify-center gap-2 flex-wrap">
                                       {p.approval_status === 'pending' && (
                                         <button
                                           onClick={() => handleApproveUser(p.id)}
@@ -4978,6 +5309,18 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                           Approve
                                         </button>
                                       )}
+                                      <button
+                                        onClick={() => setEmailBrandProfile(p)}
+                                        className="relative bg-[#0052FF] hover:bg-[#003ECC] text-white font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[10px] inline-flex items-center gap-1 shadow-2xs"
+                                        title={`Email ${p.contact_email || p.email}`}
+                                      >
+                                        <Mail className="h-3 w-3" /> Email
+                                        {getBrandUnreadReplyCount(p) > 0 && (
+                                          <span className="ml-0.5 bg-amber-400 text-[#020202] text-[8px] font-black px-1.5 rounded-full">
+                                            {getBrandUnreadReplyCount(p)}
+                                          </span>
+                                        )}
+                                      </button>
                                       <button
                                         onClick={() => handleOpenEditBrand(p)}
                                         className="bg-blue-50 border border-blue-200 hover:bg-blue-100 text-[#0052FF] font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[10px] inline-flex items-center gap-1"
@@ -5048,6 +5391,27 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                                 </span>
                                               </div>
                                               <div><span className="text-slate-400 font-bold">ABN / ACN:</span> {p.abn || 'Not provided'}</div>
+                                              <div className="pt-2.5 mt-2 border-t border-slate-200/70 flex flex-wrap items-center gap-2">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setEmailBrandProfile(p)}
+                                                  className="h-8 px-3 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                                >
+                                                  <Mail className="h-3 w-3" /> Email Brand
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    const match =
+                                                      contacts.find((c) => c.id === p.id) || p;
+                                                    setSelectedContact(match);
+                                                    setActiveTab('messages');
+                                                  }}
+                                                  className="h-8 px-3 rounded-full bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                                >
+                                                  <MessageSquare className="h-3 w-3" /> Portal Chat
+                                                </button>
+                                              </div>
                                             </div>
                                           </div>
 
@@ -6299,6 +6663,49 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   </div>
                 </form>
               </div>
+
+              {/* Admin Gmail Connection, Send-From Email & Templates Card */}
+              <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">
+                        Lead &amp; Brand Email Integration (Gmail)
+                      </h3>
+                      {gmailConnection?.gmail_email ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                          Connected: {gmailConnection.gmail_email}
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">
+                          Not Connected
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 font-medium mt-1">
+                      {gmailConnection?.gmail_email
+                        ? `Sending from ${gmailConnection.send_from_email || gmailConnection.gmail_email} · Background reply sync ${gmailConnection.auto_sync_enabled ? `every ${gmailConnection.sync_interval_minutes || 2}m` : 'paused'}.`
+                        : 'Connect Google Workspace / Gmail to send templated emails to Leads & Brands and receive live reply alerts at the top.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplatesModal(true)}
+                      className="h-10 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Manage Templates ({emailTemplates.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowGmailSettingsModal(true)}
+                      className="h-10 px-4 rounded-xl bg-[#0052FF] hover:bg-[#003ECC] text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                    >
+                      <Settings className="h-3.5 w-3.5" /> Configure Gmail &amp; Send-From
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -6314,23 +6721,16 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 if (match) setSelectedContact(match);
                 setActiveTab('messages');
               }}
-              gmailConnected={Boolean(gmailConnection?.gmail_email)}
-              gmailSendFrom={gmailConnection?.send_from_email || gmailConnection?.gmail_email || ''}
-              gmailAliases={gmailConnection?.send_from_aliases || []}
+              gmailConnection={gmailConnection}
               gmailMessages={gmailEmails}
-              onGmailSent={loadGmailData}
-              onOpenGmailTab={() => setActiveTab('gmail')}
-            />
-          )}
-
-          {activeTab === 'gmail' && (
-            <AdminGmailTab
-              connection={gmailConnection}
-              messages={gmailEmails}
-              syncing={gmailSyncing}
-              onSyncNow={runGmailSync}
-              onConnectionChange={setGmailConnection}
-              onMessagesChange={loadGmailData}
+              emailTemplates={emailTemplates}
+              gmailSyncing={gmailSyncing}
+              onSyncGmail={runGmailSync}
+              onGmailMessagesChange={loadGmailData}
+              onOpenTemplates={() => setShowTemplatesModal(true)}
+              onOpenGmailSettings={() => setShowGmailSettingsModal(true)}
+              initialLeadId={deepLinkLeadId}
+              onConsumeInitialLead={() => setDeepLinkLeadId(null)}
             />
           )}
 
@@ -6344,6 +6744,124 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
 
         </main>
       </div>
+
+      {/* BRAND EMAIL SLIDE-OVER DRAWER (2-Way Gmail Thread + Email Templates using Brand's added email addresses) */}
+      {emailBrandProfile && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[2px] animate-in fade-in duration-150">
+          <div className="flex-1" onClick={() => setEmailBrandProfile(null)} />
+          <aside className="w-full max-w-xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200 text-left">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/60 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                {emailBrandProfile.avatar_url ? (
+                  <img
+                    src={emailBrandProfile.avatar_url}
+                    alt=""
+                    className="h-10 w-10 rounded-xl object-contain border border-slate-200 bg-white p-1 shrink-0"
+                  />
+                ) : (
+                  <div className="h-10 w-10 rounded-xl bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center font-extrabold text-sm shrink-0">
+                    {(emailBrandProfile.business_name || emailBrandProfile.full_name || 'B')
+                      .charAt(0)
+                      .toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9px] font-extrabold uppercase">
+                      Brand Email
+                    </span>
+                  </div>
+                  <h2 className="text-base font-extrabold text-[#020202] truncate mt-0.5">
+                    {emailBrandProfile.business_name || emailBrandProfile.full_name}
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">
+                    {emailBrandProfile.full_name}
+                    {emailBrandProfile.contact_role ? ` · ${emailBrandProfile.contact_role}` : ''} ·{' '}
+                    {emailBrandProfile.contact_email || emailBrandProfile.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailBrandProfile(null)}
+                className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs">
+                <div className="space-y-0.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    Brand Contact Emails
+                  </div>
+                  <div className="font-semibold text-slate-700">
+                    {emailBrandProfile.contact_email || emailBrandProfile.email}
+                    {emailBrandProfile.contact_email &&
+                      emailBrandProfile.email &&
+                      emailBrandProfile.contact_email.toLowerCase() !==
+                        emailBrandProfile.email.toLowerCase() && (
+                        <span className="text-slate-400"> · Login: {emailBrandProfile.email}</span>
+                      )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const match =
+                      contacts.find((c) => c.id === emailBrandProfile.id) || emailBrandProfile;
+                    setSelectedContact(match);
+                    setEmailBrandProfile(null);
+                    setActiveTab('messages');
+                  }}
+                  className="h-8 px-3 rounded-full bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" /> Open Portal Chat
+                </button>
+              </div>
+
+              <ContactEmailThreadPanel
+                audience="brand"
+                companyName={emailBrandProfile.business_name || emailBrandProfile.full_name || 'Brand'}
+                contactName={emailBrandProfile.full_name || emailBrandProfile.business_name || 'Team'}
+                recipientEmails={[
+                  emailBrandProfile.contact_email || '',
+                  emailBrandProfile.email || '',
+                ]}
+                leadId={`adv:${emailBrandProfile.id}`}
+                connection={gmailConnection}
+                allMessages={gmailEmails}
+                templates={emailTemplates}
+                syncing={gmailSyncing}
+                onSyncNow={runGmailSync}
+                onMessagesChange={loadGmailData}
+                onOpenTemplates={() => setShowTemplatesModal(true)}
+                onOpenGmailSettings={() => setShowGmailSettingsModal(true)}
+              />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* EMAIL TEMPLATES MANAGER MODAL */}
+      <EmailTemplatesModal
+        isOpen={showTemplatesModal}
+        onClose={() => setShowTemplatesModal(false)}
+        templates={emailTemplates}
+        onRefreshTemplates={loadEmailTemplates}
+        defaultCategory={activeTab === 'brands' ? 'brand' : activeTab === 'leads' ? 'lead' : 'all'}
+      />
+
+      {/* GMAIL & SEND-FROM SETTINGS MODAL */}
+      <GmailSettingsModal
+        isOpen={showGmailSettingsModal}
+        onClose={() => setShowGmailSettingsModal(false)}
+        connection={gmailConnection}
+        onConnectionChange={setGmailConnection}
+        onSyncNow={runGmailSync}
+        syncing={gmailSyncing}
+      />
 
       <AskAiDrawer
         isOpen={showAskAi}

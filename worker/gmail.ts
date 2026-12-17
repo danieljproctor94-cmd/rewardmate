@@ -310,8 +310,8 @@ export async function performGmailSync(
   const existingIds = new Set((existingRows || []).map((r) => r.gmail_message_id).filter(Boolean));
   const missingRefs = messageRefs.filter((m) => !existingIds.has(m.id)).slice(0, 20);
 
-  // Build quick email -> lead_id lookup from contact_inquiries & advertiser profiles
-  const [{ data: advProfiles }, { data: inquiries }] = await Promise.all([
+  // Build quick email -> lead_id lookup from advertiser profiles, contact inquiries, and manual admin_leads
+  const [{ data: advProfiles }, { data: inquiries }, { data: manualLeads }] = await Promise.all([
     sbRest<Array<{ id: string; email?: string; contact_email?: string }>>(
       env,
       bearerToken,
@@ -321,6 +321,11 @@ export async function performGmailSync(
       env,
       bearerToken,
       'contact_inquiries?select=id,email&order=created_at.desc&limit=200'
+    ),
+    sbRest<Array<{ id: string; email?: string }>>(
+      env,
+      bearerToken,
+      'admin_leads?select=id,email&limit=300'
     ),
   ]);
 
@@ -332,6 +337,11 @@ export async function performGmailSync(
   for (const inq of inquiries || []) {
     if (inq.email && !emailToLead.has(inq.email.toLowerCase())) {
       emailToLead.set(inq.email.toLowerCase(), `inq:${inq.id}`);
+    }
+  }
+  for (const ml of manualLeads || []) {
+    if (ml.email && !emailToLead.has(ml.email.toLowerCase())) {
+      emailToLead.set(ml.email.toLowerCase(), ml.id);
     }
   }
 
@@ -477,7 +487,6 @@ export async function handleGmailRequest(
     const state = url.searchParams.get('state') || '';
     const err = url.searchParams.get('error');
     const target = new URL('/dashboard', url.origin);
-    target.searchParams.set('tab', 'gmail');
     if (err) {
       target.searchParams.set('gmail_oauth_error', err);
     } else if (code) {
@@ -615,6 +624,8 @@ export async function handleGmailRequest(
         lead_id?: string | null;
         thread_id?: string | null;
         in_reply_to?: string | null;
+        track_read_receipts?: boolean;
+        request_mdn_receipt?: boolean;
       };
 
       const to = (body.to || '').trim();
@@ -644,7 +655,16 @@ export async function handleGmailRequest(
         ? `${rawText}\n\n--\n${conn.signature.trim()}`
         : rawText;
 
-      const trackingId = conn.track_read_receipts ? crypto.randomUUID() : null;
+      const shouldTrackOpen =
+        typeof body.track_read_receipts === 'boolean'
+          ? body.track_read_receipts
+          : Boolean(conn.track_read_receipts);
+      const shouldRequestMdn =
+        typeof body.request_mdn_receipt === 'boolean'
+          ? body.request_mdn_receipt
+          : Boolean(conn.request_mdn_receipt);
+
+      const trackingId = shouldTrackOpen ? crypto.randomUUID() : null;
       const trackHost = url.hostname.endsWith('rewardmate.com.au')
         ? 'https://click.rewardmate.com.au'
         : url.origin;
@@ -664,7 +684,7 @@ export async function handleGmailRequest(
         `Reply-To: ${fromEmail}`,
         `Subject: =?UTF-8?B?${btoa(unescape(encodeURIComponent(subject)))}?=`,
         'MIME-Version: 1.0',
-        ...(conn.request_mdn_receipt ? [`Disposition-Notification-To: ${fromEmail}`] : []),
+        ...(shouldRequestMdn ? [`Disposition-Notification-To: ${fromEmail}`] : []),
         ...(body.in_reply_to ? [`In-Reply-To: ${body.in_reply_to}`, `References: ${body.in_reply_to}`] : []),
         `Content-Type: multipart/alternative; boundary="${boundary}"`,
       ];

@@ -268,6 +268,8 @@ export async function sendGmailMessage(params: {
   lead_id?: string | null;
   thread_id?: string | null;
   in_reply_to?: string | null;
+  track_read_receipts?: boolean;
+  request_mdn_receipt?: boolean;
 }): Promise<{ ok: boolean; message: AdminEmailMessage }> {
   return callGmailWorker('/api/gmail/send', params);
 }
@@ -330,14 +332,131 @@ export async function markEmailThreadRead(opts: {
   await query;
 }
 
-export function subscribeToAdminEmails(onChange: () => void): () => void {
+export interface AdminEmailTemplate {
+  id: string;
+  name: string;
+  category: 'all' | 'lead' | 'brand';
+  subject: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function applyEmailTemplate(
+  template: Pick<AdminEmailTemplate, 'subject' | 'body'>,
+  vars: { companyName?: string; contactName?: string; email?: string }
+): { subject: string; body: string } {
+  const company = (vars.companyName || 'your team').trim();
+  const contact = (vars.contactName || 'there').trim();
+  const email = (vars.email || '').trim();
+  const replace = (str: string) =>
+    str
+      .replace(/\{\{\s*company_name\s*\}\}/gi, company)
+      .replace(/\{\{\s*contact_name\s*\}\}/gi, contact)
+      .replace(/\{\{\s*email\s*\}\}/gi, email);
+  return {
+    subject: replace(template.subject),
+    body: replace(template.body),
+  };
+}
+
+export async function getAdminEmailTemplates(): Promise<AdminEmailTemplate[]> {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase
+    .from('admin_email_templates')
+    .select('*')
+    .order('category', { ascending: true })
+    .order('name', { ascending: true });
+  if (error) {
+    console.warn('Could not load email templates:', error.message);
+    return [];
+  }
+  return (data || []) as AdminEmailTemplate[];
+}
+
+export async function saveAdminEmailTemplate(tpl: {
+  id?: string;
+  name: string;
+  category: 'all' | 'lead' | 'brand';
+  subject: string;
+  body: string;
+}): Promise<AdminEmailTemplate> {
+  const now = new Date().toISOString();
+  if (tpl.id) {
+    const { data, error } = await supabase
+      .from('admin_email_templates')
+      .update({
+        name: tpl.name.trim(),
+        category: tpl.category,
+        subject: tpl.subject.trim(),
+        body: tpl.body.trim(),
+        updated_at: now,
+      })
+      .eq('id', tpl.id)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message || 'Failed to update template.');
+    return data as AdminEmailTemplate;
+  }
+
+  const { data, error } = await supabase
+    .from('admin_email_templates')
+    .insert({
+      name: tpl.name.trim(),
+      category: tpl.category,
+      subject: tpl.subject.trim(),
+      body: tpl.body.trim(),
+      updated_at: now,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message || 'Failed to create template.');
+  return data as AdminEmailTemplate;
+}
+
+export async function deleteAdminEmailTemplate(id: string): Promise<void> {
+  const { error } = await supabase.from('admin_email_templates').delete().eq('id', id);
+  if (error) throw new Error(error.message || 'Failed to delete template.');
+}
+
+export async function markEmailMessageRead(id: string): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  await supabase
+    .from('admin_email_messages')
+    .update({ is_read_by_admin: true })
+    .eq('id', id);
+}
+
+export async function markAllAdminEmailsRead(): Promise<void> {
+  if (!isSupabaseConfigured) return;
+  await supabase
+    .from('admin_email_messages')
+    .update({ is_read_by_admin: true })
+    .eq('direction', 'inbound')
+    .eq('is_read_by_admin', false);
+}
+
+export function subscribeToAdminEmails(
+  onChange: () => void,
+  onOpened?: (msg: AdminEmailMessage) => void
+): () => void {
   if (!isSupabaseConfigured) return () => {};
   const channel = supabase
     .channel('admin_email_messages_live')
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'admin_email_messages' },
-      () => onChange()
+      (payload: any) => {
+        if (
+          onOpened &&
+          payload?.eventType === 'UPDATE' &&
+          payload?.new?.direction === 'outbound' &&
+          Number(payload?.new?.open_count || 0) > Number(payload?.old?.open_count || 0)
+        ) {
+          onOpened(payload.new as AdminEmailMessage);
+        }
+        onChange();
+      }
     )
     .subscribe();
 
