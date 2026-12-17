@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import {
   applyEmailTemplate,
+  isReplyToPlatformMessage,
   markEmailThreadRead,
   sendGmailMessage,
 } from '../../lib/gmailApi';
@@ -121,10 +122,14 @@ export function ContactEmailThreadPanel({
     }
   }, [defaultSendFrom, connection?.track_read_receipts, connection?.request_mdn_receipt]);
 
-  // All synced Gmail messages belonging to this Lead or Brand (matched by email addresses or leadId)
+  // Only show emails sent from Reward Mate + actual future replies to them
   const threadMessages = useMemo(() => {
     return allMessages
       .filter((m) => {
+        if (m.status === 'archived_historical') return false;
+        const isPlatformOutbound = m.direction === 'outbound' && m.sent_from_dashboard;
+        const isVerifiedReply = isReplyToPlatformMessage(m, allMessages, connection?.connected_at);
+        if (!isPlatformOutbound && !isVerifiedReply) return false;
         if (leadId && m.lead_id && m.lead_id === leadId) return true;
         const c = (m.contact_email || '').toLowerCase();
         const f = (m.from_email || '').toLowerCase();
@@ -132,7 +137,7 @@ export function ContactEmailThreadPanel({
         return recipientSet.has(c) || recipientSet.has(f) || recipientSet.has(t);
       })
       .sort((a, b) => new Date(a.sent_at).getTime() - new Date(b.sent_at).getTime());
-  }, [allMessages, leadId, recipientSet]);
+  }, [allMessages, leadId, recipientSet, connection?.connected_at]);
 
   const unreadCount = useMemo(
     () => threadMessages.filter((m) => m.direction === 'inbound' && !m.is_read_by_admin).length,

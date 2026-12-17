@@ -35,6 +35,7 @@ import {
   updateAdminLead,
 } from '../../lib/leadsApi';
 import type { AdminLead, LeadPriority, LeadSource, LeadStage } from '../../lib/leadsApi';
+import { isReplyToPlatformMessage } from '../../lib/gmailApi';
 import type {
   AdminEmailMessage,
   AdminEmailTemplate,
@@ -199,8 +200,8 @@ export function AdminLeadPipelineTab({
     const email = (lead.email || '').trim().toLowerCase();
     return gmailMessages.filter(
       (m) =>
-        m.direction === 'inbound' &&
         !m.is_read_by_admin &&
+        isReplyToPlatformMessage(m, gmailMessages, gmailConnection?.connected_at) &&
         ((m.lead_id && m.lead_id === lead.id) ||
           (email &&
             ((m.contact_email || '').toLowerCase() === email ||

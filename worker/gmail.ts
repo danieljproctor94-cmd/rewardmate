@@ -277,12 +277,74 @@ export async function performGmailSync(
     throw new Error('Gmail account is not connected.');
   }
 
+  const nowIso = new Date().toISOString();
+
+  // Only sync replies to Leads & Brands that Admin has messaged from Reward Mate first
+  const { data: platformSentRows } = await sbRest<
+    Array<{
+      gmail_thread_id: string | null;
+      contact_email: string | null;
+      to_email: string | null;
+      lead_id: string | null;
+      sent_at: string;
+    }>
+  >(
+    env,
+    bearerToken,
+    'admin_email_messages?sent_from_dashboard=eq.true&select=gmail_thread_id,contact_email,to_email,lead_id,sent_at&order=sent_at.asc&limit=500'
+  );
+
+  const sentFromPlatform = platformSentRows || [];
+  if (sentFromPlatform.length === 0) {
+    // No emails have been sent from Reward Mate yet — do NOT pull historical/unrelated Gmail emails
+    await patchPrimaryConnection(env, bearerToken, { last_synced_at: nowIso });
+    return { synced: 0, new_inbound: 0, last_synced_at: nowIso };
+  }
+
+  const platformThreadIds = new Set<string>();
+  const threadFirstSentMs = new Map<string, number>();
+  const contactFirstSentMs = new Map<string, number>();
+  const contactLeadId = new Map<string, string>();
+
+  let earliestPlatformSendMs = Infinity;
+  for (const row of sentFromPlatform) {
+    const sentMs = row.sent_at ? new Date(row.sent_at).getTime() : 0;
+    if (sentMs > 0 && sentMs < earliestPlatformSendMs) {
+      earliestPlatformSendMs = sentMs;
+    }
+    if (row.gmail_thread_id) {
+      platformThreadIds.add(row.gmail_thread_id);
+      const prev = threadFirstSentMs.get(row.gmail_thread_id);
+      if (prev === undefined || sentMs < prev) {
+        threadFirstSentMs.set(row.gmail_thread_id, sentMs);
+      }
+    }
+    const targetEmail = (row.contact_email || row.to_email || '').trim().toLowerCase();
+    if (targetEmail) {
+      const prev = contactFirstSentMs.get(targetEmail);
+      if (prev === undefined || sentMs < prev) {
+        contactFirstSentMs.set(targetEmail, sentMs);
+      }
+      if (row.lead_id && !contactLeadId.has(targetEmail)) {
+        contactLeadId.set(targetEmail, row.lead_id);
+      }
+    }
+  }
+
+  const connectedAtMs = conn.connected_at ? new Date(conn.connected_at).getTime() : 0;
+  const cutoffMs = Math.max(
+    connectedAtMs,
+    Number.isFinite(earliestPlatformSendMs) ? earliestPlatformSendMs : connectedAtMs
+  );
+  // Small 60s buffer for Gmail search granularity; exact timestamp check is enforced per message below
+  const cutoffEpochSec = Math.max(0, Math.floor(cutoffMs / 1000) - 60);
+
   const accessToken = await ensureFreshAccessToken(env, bearerToken, conn);
 
-  // Fetch recent inbox + sent messages from last 30 days
+  // Fetch ONLY future inbound messages received after Admin started messaging on Reward Mate
   const listUrl =
     'https://gmail.googleapis.com/gmail/v1/users/me/messages?q=' +
-    encodeURIComponent('(in:inbox OR in:sent) newer_than:30d') +
+    encodeURIComponent(`in:inbox after:${cutoffEpochSec}`) +
     '&maxResults=40';
 
   const listRes = await fetch(listUrl, {
@@ -294,7 +356,6 @@ export async function performGmailSync(
   }
 
   const messageRefs = listJson.messages || [];
-  const nowIso = new Date().toISOString();
 
   if (messageRefs.length === 0) {
     await patchPrimaryConnection(env, bearerToken, { last_synced_at: nowIso });
@@ -308,7 +369,12 @@ export async function performGmailSync(
     'admin_email_messages?select=gmail_message_id&order=sent_at.desc&limit=500'
   );
   const existingIds = new Set((existingRows || []).map((r) => r.gmail_message_id).filter(Boolean));
-  const missingRefs = messageRefs.filter((m) => !existingIds.has(m.id)).slice(0, 20);
+  const missingRefs = messageRefs.filter((m) => !existingIds.has(m.id)).slice(0, 25);
+
+  if (missingRefs.length === 0) {
+    await patchPrimaryConnection(env, bearerToken, { last_synced_at: nowIso });
+    return { synced: 0, new_inbound: 0, last_synced_at: nowIso };
+  }
 
   // Build quick email -> lead_id lookup from advertiser profiles, contact inquiries, and manual admin_leads
   const [{ data: advProfiles }, { data: inquiries }, { data: manualLeads }] = await Promise.all([
@@ -376,22 +442,41 @@ export async function performGmailSync(
     const toEmail = extractEmailAddress(toRaw);
     const labelIds: string[] = Array.isArray(msg.labelIds) ? msg.labelIds : [];
 
+    // Ignore our own outbound messages (already logged when sent from Reward Mate)
     const isOutbound =
       ownEmails.has(fromEmail) || (labelIds.includes('SENT') && !labelIds.includes('INBOX'));
-    const direction = isOutbound ? 'outbound' : 'inbound';
-    const contactEmail = isOutbound ? toEmail : fromEmail;
-    const leadId = emailToLead.get(contactEmail) || null;
+    if (isOutbound) continue;
+
+    const msgSentMs = msg.internalDate ? Number(msg.internalDate) : Date.now();
+    // Strictly ignore any historical emails from before connecting
+    if (connectedAtMs > 0 && msgSentMs < connectedAtMs) continue;
+
+    // Must be an actual reply to a thread or contact Admin messaged in Reward Mate first
+    const threadId: string | null = msg.threadId || null;
+    const threadStart = threadId ? threadFirstSentMs.get(threadId) : undefined;
+    const contactStart = contactFirstSentMs.get(fromEmail);
+    const isReplyToPlatformThread =
+      threadId !== null &&
+      platformThreadIds.has(threadId) &&
+      (threadStart === undefined || msgSentMs >= threadStart);
+    const isReplyFromMessagedContact =
+      contactStart !== undefined && msgSentMs >= contactStart;
+
+    if (!isReplyToPlatformThread && !isReplyFromMessagedContact) {
+      continue;
+    }
+
+    const contactEmail = fromEmail;
+    const leadId = contactLeadId.get(contactEmail) || emailToLead.get(contactEmail) || null;
     const { text, html } = extractBodyFromPayload(msg.payload);
-    const sentAt = msg.internalDate
-      ? new Date(Number(msg.internalDate)).toISOString()
-      : new Date().toISOString();
+    const sentAt = new Date(msgSentMs).toISOString();
 
     rowsToInsert.push({
       lead_id: leadId,
       contact_email: contactEmail,
-      direction,
+      direction: 'inbound',
       gmail_message_id: msg.id,
-      gmail_thread_id: msg.threadId || null,
+      gmail_thread_id: threadId,
       rfc_message_id: rfcMessageId,
       from_email: fromEmail || fromRaw,
       to_email: toEmail || toRaw,
@@ -400,13 +485,13 @@ export async function performGmailSync(
       body_text: text || msg.snippet || '',
       body_html: html,
       snippet: String(msg.snippet || text || '').slice(0, 260),
-      status: direction === 'outbound' ? 'sent' : 'received',
-      is_read_by_admin: direction === 'outbound' || !labelIds.includes('UNREAD'),
+      status: 'received',
+      is_read_by_admin: false,
       sent_from_dashboard: false,
       sent_at: sentAt,
     });
 
-    if (direction === 'inbound') newInbound++;
+    newInbound++;
   }
 
   if (rowsToInsert.length > 0) {

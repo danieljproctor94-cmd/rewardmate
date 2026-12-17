@@ -293,6 +293,7 @@ export async function getAdminEmailMessages(opts?: {
   let query = supabase
     .from('admin_email_messages')
     .select('*')
+    .neq('status', 'archived_historical')
     .order('sent_at', { ascending: false })
     .limit(opts?.limit || 250);
 
@@ -417,6 +418,35 @@ export async function saveAdminEmailTemplate(tpl: {
 export async function deleteAdminEmailTemplate(id: string): Promise<void> {
   const { error } = await supabase.from('admin_email_templates').delete().eq('id', id);
   if (error) throw new Error(error.message || 'Failed to delete template.');
+}
+
+/**
+ * Returns true ONLY if an inbound email is a future reply to a Lead or Brand
+ * that Admin initiated a conversation with inside Reward Mate first.
+ */
+export function isReplyToPlatformMessage(
+  inbound: AdminEmailMessage,
+  allMessages: AdminEmailMessage[],
+  connectedAt?: string | null
+): boolean {
+  if (inbound.direction !== 'inbound' || inbound.status === 'archived_historical') {
+    return false;
+  }
+  const replyMs = new Date(inbound.sent_at).getTime();
+  if (connectedAt && replyMs < new Date(connectedAt).getTime()) {
+    return false;
+  }
+  const senderLower = (inbound.contact_email || inbound.from_email || '').trim().toLowerCase();
+  return allMessages.some((out) => {
+    if (out.direction !== 'outbound' || !out.sent_from_dashboard) return false;
+    const outMs = new Date(out.sent_at).getTime();
+    if (replyMs < outMs) return false;
+    if (inbound.gmail_thread_id && out.gmail_thread_id && inbound.gmail_thread_id === out.gmail_thread_id) {
+      return true;
+    }
+    const targetLower = (out.contact_email || out.to_email || '').trim().toLowerCase();
+    return Boolean(senderLower && targetLower && senderLower === targetLower);
+  });
 }
 
 export async function markEmailMessageRead(id: string): Promise<void> {

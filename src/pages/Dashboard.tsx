@@ -35,6 +35,7 @@ import {
   getAdminEmailMessages,
   getAdminEmailTemplates,
   getGmailConnection,
+  isReplyToPlatformMessage,
   markAllAdminEmailsRead,
   markEmailMessageRead,
   subscribeToAdminEmails,
@@ -3183,8 +3184,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         const res = await exchangeGmailOAuthCode(code!);
         await loadGmailData();
         setShowGmailSettingsModal(true);
-        toast.success(`Connected Gmail (${res.gmail_email})! Syncing recent replies...`);
-        await runGmailSync(true);
+        toast.success(`Connected Gmail (${res.gmail_email})! Future replies from Leads & Brands you email here will sync automatically.`);
       } catch (err: any) {
         toast.error(err?.message || 'Failed to finish Gmail OAuth connection.');
       }
@@ -3839,8 +3839,8 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       .map((e: string) => e.trim().toLowerCase());
     return gmailEmails.filter(
       (m) =>
-        m.direction === 'inbound' &&
         !m.is_read_by_admin &&
+        isReplyToPlatformMessage(m, gmailEmails, gmailConnection?.connected_at) &&
         (m.lead_id === `adv:${brand.id}` ||
           emails.includes((m.contact_email || '').toLowerCase()) ||
           emails.includes((m.from_email || '').toLowerCase()))
@@ -3869,7 +3869,11 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   };
 
   const unreadEmailReplies = gmailEmails
-    .filter((m) => m.direction === 'inbound' && !m.is_read_by_admin)
+    .filter(
+      (m) =>
+        !m.is_read_by_admin &&
+        isReplyToPlatformMessage(m, gmailEmails, gmailConnection?.connected_at)
+    )
     .sort((a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime())
     .map((m) => {
       const fromLower = (m.contact_email || m.from_email || '').trim().toLowerCase();
