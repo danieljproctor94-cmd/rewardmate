@@ -19,14 +19,21 @@ import {
   getPlatformBankDetails,
   savePlatformBankDetails,
   DEFAULT_BANK_DETAILS,
+  getAllBrandTrackingKeys,
+  checkBrandTrackingHealth,
 } from '../lib/networkApi';
-import type { PlatformBankDetails } from '../lib/networkApi';
+import type { PlatformBankDetails, AdvertiserTrackingKey } from '../lib/networkApi';
 import { AdvertiserTrackingTab } from '../components/advertiser/AdvertiserTrackingTab';
 import { AdvertiserCouponsTab } from '../components/advertiser/AdvertiserCouponsTab';
 import { AdvertiserCreativesSection } from '../components/advertiser/AdvertiserCreativesSection';
 import { AdminCampaignsTab } from '../components/admin/AdminCampaignsTab';
 import { AdminPayoutsTab } from '../components/admin/AdminPayoutsTab';
 import { AdminLeadPipelineTab } from '../components/admin/AdminLeadPipelineTab';
+import {
+  BrandTrackingHealthPanel,
+  formatRelativeSyncTime,
+  getTrackingStatusBadgeMeta,
+} from '../components/admin/BrandTrackingHealthPanel';
 import { ContactEmailThreadPanel } from '../components/admin/ContactEmailThreadPanel';
 import { EmailTemplatesModal } from '../components/admin/EmailTemplatesModal';
 import { GmailSettingsModal } from '../components/admin/GmailSettingsModal';
@@ -60,6 +67,11 @@ import {
 import { useSEO } from '../hooks/useSEO';
 import { RewardMateLogo } from '../components/RewardMateLogo';
 import { fetchWebsiteFaviconUrl, resolveBrandLogo } from '../lib/favicon';
+import {
+  TargetAudienceSelector,
+  getCountryMeta,
+  parseTargetCountries,
+} from '../components/TargetAudienceSelector';
 
 export const formatUserId = (id: string | undefined): string => {
   if (!id) return '';
@@ -565,10 +577,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
   useEffect(() => {
     if (profile) {
       setBrandLogoUrl(profile.avatar_url || '');
-      const countries = profile.target_countries 
-        ? profile.target_countries.split(',').map((c: string) => c.trim()) 
-        : [];
-      setSelectedCountries(countries);
+      setSelectedCountries(parseTargetCountries(profile.target_countries));
     }
   }, [profile]);
 
@@ -577,6 +586,7 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
   const [selectedContact, setSelectedContact] = useState<any | null>(null);
   const [newMessageText, setNewMessageText] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [showBrandNotifs, setShowBrandNotifs] = useState(false);
 
   const loadData = async () => {
     try {
@@ -1202,6 +1212,101 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
               <Sparkles className="h-4 w-4 text-violet-200 group-hover:rotate-12 transition-transform duration-300" />
               <span>Ask AI</span>
             </button>
+
+            {/* Brand Notification Bell (Internal Messages) */}
+            {(() => {
+              const unreadBrandMsgs = messages
+                .filter((m) => m.receiver_id === profile.id && !m.read)
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+              return (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowBrandNotifs((v) => !v)}
+                    title="Notifications & Messages"
+                    className="relative p-1.5 text-slate-500 hover:text-[#0052FF] transition-colors cursor-pointer"
+                  >
+                    <Bell className="h-4.5 w-4.5" />
+                    {unreadBrandMsgs.length > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 bg-[#0052FF] text-white text-[8px] font-black h-4 px-1 rounded-full flex items-center justify-center min-w-4 border border-white animate-pulse">
+                        {unreadBrandMsgs.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {showBrandNotifs && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setShowBrandNotifs(false)}
+                      />
+                      <div className="absolute right-0 mt-3 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden text-slate-800 animate-in fade-in slide-in-from-top-2 duration-150 text-left">
+                        <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+                          <span className="text-xs font-extrabold text-[#020202]">
+                            Notifications ({unreadBrandMsgs.length})
+                          </span>
+                          {unreadBrandMsgs.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const senderIds = Array.from(new Set(unreadBrandMsgs.map((m) => m.sender_id)));
+                                await Promise.all(senderIds.map((sid) => markConversationRead(profile.id, sid)));
+                                await loadMessages();
+                                toast.success('All message notifications marked read.');
+                              }}
+                              className="text-[10px] font-bold text-[#0052FF] hover:underline cursor-pointer"
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                          {unreadBrandMsgs.length === 0 ? (
+                            <div className="py-6 text-center text-xs text-slate-400">
+                              No unread messages.
+                            </div>
+                          ) : (
+                            unreadBrandMsgs.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={async () => {
+                                  setShowBrandNotifs(false);
+                                  const match = contacts.find((c) => c.id === m.sender_id);
+                                  if (match) setSelectedContact(match);
+                                  setActiveTab('messages');
+                                  await markConversationRead(profile.id, m.sender_id);
+                                  await loadMessages();
+                                }}
+                                className="w-full text-left p-3 hover:bg-blue-50/40 transition-colors cursor-pointer space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="px-1.5 py-0.5 rounded bg-[#0052FF]/10 text-[#0052FF] text-[9px] font-extrabold uppercase">
+                                    Message
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-semibold">
+                                    {new Date(m.created_at).toLocaleTimeString('en-AU', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                </div>
+                                <div className="text-xs font-extrabold text-[#020202] truncate">
+                                  {m.sender_name || 'Partner'}
+                                </div>
+                                <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                  {m.body}
+                                </p>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
 
             <button
               onClick={() => setActiveTab('wallet')}
@@ -2392,41 +2497,14 @@ function AdvertiserDashboard({ profile, signOut, }: { profile: any, signOut: any
                     />
                   </div>
 
-                  {/* Target Countries Selector (Multi-select checkbox buttons) */}
-                  <div className="space-y-2 pt-2 border-t border-slate-100">
-                    <label className="text-[10px] font-black uppercase text-slate-455 block">Target Countries</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        { code: 'AU', label: '🇦🇺 Australia' },
-                        { code: 'US', label: '🇺🇸 USA' },
-                        { code: 'GB', label: '🇬🇧 UK' },
-                        { code: 'NZ', label: '🇳🇿 New Zealand' },
-                        { code: 'CA', label: '🇨🇦 Canada' },
-                        { code: 'DE', label: '🇩🇪 Germany' }
-                      ].map((c) => {
-                        const isChecked = selectedCountries.includes(c.code);
-                        return (
-                          <button
-                            key={c.code}
-                            type="button"
-                            onClick={() => {
-                              if (isChecked) {
-                                setSelectedCountries(selectedCountries.filter(x => x !== c.code));
-                              } else {
-                                setSelectedCountries([...selectedCountries, c.code]);
-                              }
-                            }}
-                            className={`flex items-center justify-center py-2 px-1.5 rounded-xl border text-[10px] font-bold transition-all cursor-pointer ${
-                              isChecked
-                                ? 'bg-[#0052FF]/10 border-[#0052FF] text-[#0052FF]'
-                                : 'bg-slate-50 border-slate-200 text-slate-650 hover:bg-slate-100'
-                            }`}
-                          >
-                            {c.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                  {/* Target Audience (Multi-country selector) */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <TargetAudienceSelector
+                      value={selectedCountries}
+                      onChange={setSelectedCountries}
+                      label="Target Audience (Countries)"
+                      helperText="Choose all countries your brand ships to or accepts affiliate traffic from."
+                    />
                   </div>
 
                   <div className="space-y-1">
@@ -3067,6 +3145,24 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [messageFilter, setMessageFilter] = useState<'all' | 'brands' | 'affiliates'>('all');
   const [adminChartRange, setAdminChartRange] = useState<'1m' | '3m' | '6m' | '12m' | 'ytd'>('3m');
 
+  // Admin Brand Tracking Integration Health & Sync State
+  const [brandTrackingMap, setBrandTrackingMap] = useState<Record<string, AdvertiserTrackingKey>>({});
+  const [syncingBrandIds, setSyncingBrandIds] = useState<Record<string, boolean>>({});
+  const [syncingAllBrands, setSyncingAllBrands] = useState(false);
+
+  const loadBrandTrackingKeys = useCallback(async () => {
+    try {
+      const map = await getAllBrandTrackingKeys();
+      setBrandTrackingMap(map);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBrandTrackingKeys();
+  }, [loadBrandTrackingKeys]);
+
   // Admin Email (Leads & Brands) + Templates + Background Reply Sync State
   const [gmailConnection, setGmailConnection] = useState<AdminGmailConnection | null>(null);
   const [gmailEmails, setGmailEmails] = useState<AdminEmailMessage[]>([]);
@@ -3075,6 +3171,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
   const [showGmailSettingsModal, setShowGmailSettingsModal] = useState(false);
   const [emailBrandProfile, setEmailBrandProfile] = useState<any | null>(null);
+  const [emailAffiliateProfile, setEmailAffiliateProfile] = useState<any | null>(null);
   const [deepLinkLeadId, setDeepLinkLeadId] = useState<string | null>(null);
   const [showReplyNotifs, setShowReplyNotifs] = useState(false);
   const [dismissedReplyBannerIds, setDismissedReplyBannerIds] = useState<string[]>([]);
@@ -3363,6 +3460,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [newUserContactRole, setNewUserContactRole] = useState('');
   const [newUserBusinessAddress, setNewUserBusinessAddress] = useState('');
   const [newUserAbn, setNewUserAbn] = useState('');
+  const [newUserTargetCountries, setNewUserTargetCountries] = useState<string[]>(['AU']);
 
   // Edit Brand Contact & Profile Details Modal State
   const [editingBrand, setEditingBrand] = useState<any | null>(null);
@@ -3376,6 +3474,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
   const [editBrandWebsite, setEditBrandWebsite] = useState('');
   const [editBrandChannels, setEditBrandChannels] = useState('');
   const [editBrandTraffic, setEditBrandTraffic] = useState('');
+  const [editBrandTargetCountries, setEditBrandTargetCountries] = useState<string[]>([]);
   const [editBrandSaving, setEditBrandSaving] = useState(false);
 
   const handleOpenEditBrand = (brandProfile: any) => {
@@ -3390,6 +3489,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
     setEditBrandWebsite(brandProfile.website || '');
     setEditBrandChannels(brandProfile.channels || '');
     setEditBrandTraffic(brandProfile.traffic || '');
+    setEditBrandTargetCountries(parseTargetCountries(brandProfile.target_countries));
   };
 
   const handleSaveBrandDetails = async (e: React.FormEvent) => {
@@ -3407,7 +3507,8 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       abn: editBrandAbn.trim(),
       website: editBrandWebsite.trim(),
       channels: editBrandChannels.trim(),
-      traffic: editBrandTraffic.trim()
+      traffic: editBrandTraffic.trim(),
+      target_countries: editBrandTargetCountries.join(','),
     };
 
     try {
@@ -3510,6 +3611,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           contact_role: newUserType === 'advertiser' ? newUserContactRole : undefined,
           business_address: newUserType === 'advertiser' ? newUserBusinessAddress : undefined,
           abn: newUserType === 'advertiser' ? newUserAbn : undefined,
+          target_countries: newUserType === 'advertiser' ? newUserTargetCountries.join(',') : undefined,
           onboarding_completed: newUserType === 'publisher' ? !!(newUserBusiness || newUserWebsite) : true
         };
 
@@ -3539,7 +3641,8 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           contact_phone: newUserContactPhone || null,
           contact_role: newUserContactRole || null,
           business_address: newUserBusinessAddress || null,
-          abn: newUserAbn || null
+          abn: newUserAbn || null,
+          target_countries: newUserTargetCountries.join(',') || 'AU',
         } : {};
 
         const { error } = await supabase
@@ -3577,6 +3680,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       setNewUserContactRole('');
       setNewUserBusinessAddress('');
       setNewUserAbn('');
+      setNewUserTargetCountries(['AU']);
       setShowAddUserModal(false);
       loadData();
     } catch (err: any) {
@@ -3830,8 +3934,60 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
       sender_id: m.sender_id
     }));
 
-  // Brand & Lead Email Reply Notifications for Admin
+  // Brand, Affiliate & Lead Email Reply Notifications for Admin
   const advertiserProfiles = profiles.filter((p) => p.user_type === 'advertiser');
+  const publisherProfiles = profiles.filter((p) => p.user_type === 'publisher');
+
+  const handleSyncBrandTracking = async (brand: any, silent = false) => {
+    setSyncingBrandIds((prev) => ({ ...prev, [brand.id]: true }));
+    try {
+      const brandCampUrls = campaigns
+        .filter((c) => c.advertiser_id === brand.id)
+        .map((c) => c.landing_page_url)
+        .filter(Boolean);
+      const updated = await checkBrandTrackingHealth({
+        advertiser_id: brand.id,
+        website_url: brand.website || null,
+        campaign_urls: brandCampUrls,
+      });
+      setBrandTrackingMap((prev) => ({ ...prev, [brand.id]: updated }));
+      if (!silent) {
+        const meta = getTrackingStatusBadgeMeta(updated.integration_status);
+        if (updated.integration_status === 'verified') {
+          toast.success(`${brand.business_name || brand.full_name}: ${meta.fullLabel}`);
+        } else {
+          toast.info(`${brand.business_name || brand.full_name}: ${updated.last_sync_summary || meta.fullLabel}`);
+        }
+      }
+      return updated;
+    } catch (err: any) {
+      if (!silent) {
+        toast.error(err?.message || `Tracking sync failed for ${brand.business_name || brand.full_name}.`);
+      }
+      return null;
+    } finally {
+      setSyncingBrandIds((prev) => ({ ...prev, [brand.id]: false }));
+    }
+  };
+
+  const handleSyncAllBrandTracking = async () => {
+    if (syncingAllBrands || advertiserProfiles.length === 0) return;
+    setSyncingAllBrands(true);
+    let verified = 0;
+    let attention = 0;
+    try {
+      for (const brand of advertiserProfiles) {
+        const res = await handleSyncBrandTracking(brand, true);
+        if (res?.integration_status === 'verified') verified++;
+        else attention++;
+      }
+      toast.success(
+        `Synced ${advertiserProfiles.length} brand${advertiserProfiles.length === 1 ? '' : 's'}: ${verified} Verified · ${attention} Need Attention.`
+      );
+    } finally {
+      setSyncingAllBrands(false);
+    }
+  };
 
   const getBrandUnreadReplyCount = (brand: any): number => {
     const emails = [brand.contact_email, brand.email]
@@ -3868,6 +4024,41 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
     };
   };
 
+  const getAffiliateUnreadReplyCount = (aff: any): number => {
+    const emails = [aff.contact_email, aff.email]
+      .filter(Boolean)
+      .map((e: string) => e.trim().toLowerCase());
+    return gmailEmails.filter(
+      (m) =>
+        !m.is_read_by_admin &&
+        isReplyToPlatformMessage(m, gmailEmails, gmailConnection?.connected_at) &&
+        (m.lead_id === `pub:${aff.id}` ||
+          emails.includes((m.contact_email || '').toLowerCase()) ||
+          emails.includes((m.from_email || '').toLowerCase()))
+    ).length;
+  };
+
+  const getAffiliateReadReceipt = (aff: any) => {
+    const emails = [aff.contact_email, aff.email]
+      .filter(Boolean)
+      .map((e: string) => e.trim().toLowerCase());
+    const trackedOutbound = gmailEmails
+      .filter(
+        (m) =>
+          m.direction === 'outbound' &&
+          Boolean(m.tracking_id) &&
+          (m.lead_id === `pub:${aff.id}` ||
+            emails.includes((m.contact_email || '').toLowerCase()) ||
+            emails.includes((m.to_email || '').toLowerCase()))
+      )
+      .sort((a, b) => new Date(b.sent_at).getTime() - new Date(a.sent_at).getTime());
+    if (trackedOutbound.length === 0) return null;
+    return {
+      openCount: trackedOutbound[0].open_count || 0,
+      lastOpenedAt: trackedOutbound[0].last_opened_at,
+    };
+  };
+
   const unreadEmailReplies = gmailEmails
     .filter(
       (m) =>
@@ -3883,18 +4074,34 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
           (b.contact_email || '').trim().toLowerCase() === fromLower ||
           (b.email || '').trim().toLowerCase() === fromLower
       );
+      const matchedAffiliate = !matchedBrand
+        ? publisherProfiles.find(
+            (pub) =>
+              m.lead_id === `pub:${pub.id}` ||
+              (pub.contact_email || '').trim().toLowerCase() === fromLower ||
+              (pub.email || '').trim().toLowerCase() === fromLower
+          )
+        : undefined;
       const matchedInquiry = contactInquiries.find(
         (inq) =>
           m.lead_id === `inq:${inq.id}` ||
           (inq.email || '').trim().toLowerCase() === fromLower
       );
+      const kind: 'brand' | 'affiliate' | 'lead' = matchedBrand
+        ? 'brand'
+        : matchedAffiliate
+        ? 'affiliate'
+        : 'lead';
       return {
         message: m,
-        kind: matchedBrand ? ('brand' as const) : ('lead' as const),
+        kind,
         brand: matchedBrand || null,
+        affiliate: matchedAffiliate || null,
         displayName:
           matchedBrand?.business_name ||
           matchedBrand?.full_name ||
+          matchedAffiliate?.business_name ||
+          matchedAffiliate?.full_name ||
           matchedInquiry?.company ||
           matchedInquiry?.full_name ||
           m.contact_email ||
@@ -3902,10 +4109,6 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         senderEmail: m.contact_email || m.from_email,
       };
     });
-
-  const visibleReplyBannerItems = unreadEmailReplies.filter(
-    (item) => !dismissedReplyBannerIds.includes(item.message.id)
-  );
 
   const handleOpenEmailReply = async (item: (typeof unreadEmailReplies)[number]) => {
     setShowReplyNotifs(false);
@@ -3918,11 +4121,81 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
     if (item.brand) {
       setActiveTab('brands');
       setEmailBrandProfile(item.brand);
+    } else if (item.affiliate) {
+      setActiveTab('affiliates');
+      setExpandedUserId(item.affiliate.id);
+      setEmailAffiliateProfile(item.affiliate);
     } else {
       setDeepLinkLeadId(item.message.lead_id || item.senderEmail);
       setActiveTab('leads');
     }
   };
+
+  // Unread Internal Portal Chat Messages for Admin Bell Notifications
+  const unreadInternalMessages = messages
+    .filter((m) => m.receiver_id === profile.id && !m.read)
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .map((m) => {
+      const senderProfile =
+        contacts.find((c) => c.id === m.sender_id) ||
+        profiles.find((p) => p.id === m.sender_id) ||
+        null;
+      const roleLabel =
+        senderProfile?.user_type === 'advertiser'
+          ? 'Brand'
+          : senderProfile?.user_type === 'publisher'
+          ? 'Affiliate'
+          : 'Partner';
+      return {
+        message: m,
+        senderProfile,
+        roleLabel,
+        displayName:
+          senderProfile?.business_name ||
+          senderProfile?.full_name ||
+          m.sender_name ||
+          'Partner',
+      };
+    });
+
+  const handleOpenInternalMessageNotif = async (item: (typeof unreadInternalMessages)[number]) => {
+    setShowReplyNotifs(false);
+    setShowMessages(false);
+    if (item.senderProfile) {
+      setSelectedContact(item.senderProfile);
+    }
+    setActiveTab('messages');
+    try {
+      await markConversationRead(profile.id, item.message.sender_id);
+      await loadMessages();
+    } catch {
+      // ignore
+    }
+  };
+
+  // Unified chronological Bell notification feed (Email Replies + Internal Portal Messages)
+  type AdminBellItem =
+    | { type: 'email'; id: string; sortMs: number; emailItem: (typeof unreadEmailReplies)[number] }
+    | { type: 'chat'; id: string; sortMs: number; chatItem: (typeof unreadInternalMessages)[number] };
+
+  const adminBellItems: AdminBellItem[] = [
+    ...unreadEmailReplies.map((emailItem) => ({
+      type: 'email' as const,
+      id: `email:${emailItem.message.id}`,
+      sortMs: new Date(emailItem.message.sent_at).getTime(),
+      emailItem,
+    })),
+    ...unreadInternalMessages.map((chatItem) => ({
+      type: 'chat' as const,
+      id: `chat:${chatItem.message.id}`,
+      sortMs: new Date(chatItem.message.created_at).getTime(),
+      chatItem,
+    })),
+  ].sort((a, b) => b.sortMs - a.sortMs);
+
+  const visibleTopNotifItems = adminBellItems.filter(
+    (item) => !dismissedReplyBannerIds.includes(item.id)
+  );
 
   return (
     <div className="flex h-screen overflow-hidden w-full bg-[#FAFAFA] text-[#181818] font-sans selection:bg-[#0052FF]/15">
@@ -4354,7 +4627,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
               <span>Ask AI</span>
             </button>
             <div className="flex items-center space-x-3">
-              {/* Top Admin Email Reply Notifications Bell */}
+              {/* Top Admin Notifications Bell (Internal Messages + Lead/Brand Email Replies) */}
               <div className="relative">
                 <button
                   type="button"
@@ -4362,13 +4635,13 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     setShowReplyNotifs((v) => !v);
                     setShowMessages(false);
                   }}
-                  title="New Lead & Brand Email Replies"
+                  title="Notifications — Internal Messages & Email Replies"
                   className="relative p-1.5 text-slate-500 hover:text-[#0052FF] transition-colors cursor-pointer"
                 >
                   <Bell className="h-4.5 w-4.5" />
-                  {unreadEmailReplies.length > 0 && (
+                  {adminBellItems.length > 0 && (
                     <span className="absolute -top-0.5 -right-0.5 bg-emerald-500 text-white text-[8px] font-black h-4 px-1 rounded-full flex items-center justify-center min-w-4 border border-white animate-pulse">
-                      {unreadEmailReplies.length}
+                      {adminBellItems.length}
                     </span>
                   )}
                 </button>
@@ -4383,10 +4656,10 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                       <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
                         <div>
                           <div className="text-xs font-extrabold text-[#020202]">
-                            Email Reply Notifications ({unreadEmailReplies.length})
+                            Notifications ({adminBellItems.length})
                           </div>
                           <div className="text-[10px] text-slate-500 font-medium">
-                            New replies from Leads &amp; Brands
+                            Internal messages &amp; Lead/Brand email replies
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -4401,13 +4674,24 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                               Sync
                             </button>
                           )}
-                          {unreadEmailReplies.length > 0 && (
+                          {adminBellItems.length > 0 && (
                             <button
                               type="button"
                               onClick={async () => {
-                                await markAllAdminEmailsRead();
-                                await loadGmailData();
-                                toast.success('All email reply notifications marked read.');
+                                if (unreadEmailReplies.length > 0) {
+                                  await markAllAdminEmailsRead();
+                                  await loadGmailData();
+                                }
+                                if (unreadInternalMessages.length > 0) {
+                                  const senderIds = Array.from(
+                                    new Set(unreadInternalMessages.map((u) => u.message.sender_id))
+                                  );
+                                  await Promise.all(
+                                    senderIds.map((sid) => markConversationRead(profile.id, sid))
+                                  );
+                                  await loadMessages();
+                                }
+                                toast.success('All notifications marked read.');
                               }}
                               className="text-[10px] font-bold text-[#0052FF] hover:underline cursor-pointer px-1"
                             >
@@ -4418,67 +4702,94 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                       </div>
 
                       <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                        {unreadEmailReplies.length === 0 ? (
+                        {adminBellItems.length === 0 ? (
                           <div className="py-8 px-4 text-center space-y-2">
                             <div className="text-xs font-bold text-slate-500">
-                              No unread email replies
+                              All caught up!
                             </div>
                             <p className="text-[11px] text-slate-400">
-                              {gmailConnection?.gmail_email
-                                ? 'Background sync is active — new Lead & Brand replies will appear here and at the top.'
-                                : 'Connect Gmail in settings to receive live Lead & Brand reply alerts.'}
+                              New internal chat messages and future replies from Leads &amp; Brands you email will appear here.
                             </p>
-                            {!gmailConnection?.gmail_email && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setShowReplyNotifs(false);
-                                  setShowGmailSettingsModal(true);
-                                }}
-                                className="h-7 px-3 rounded-full bg-[#0052FF] text-white text-[10px] font-bold cursor-pointer"
-                              >
-                                Connect Gmail
-                              </button>
-                            )}
                           </div>
                         ) : (
-                          unreadEmailReplies.map((item) => (
-                            <button
-                              key={item.message.id}
-                              type="button"
-                              onClick={() => handleOpenEmailReply(item)}
-                              className="w-full text-left p-3.5 hover:bg-blue-50/40 transition-colors cursor-pointer space-y-1"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase shrink-0 ${
-                                      item.kind === 'brand'
-                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                        : 'bg-[#0052FF]/10 text-[#0052FF]'
-                                    }`}
-                                  >
-                                    {item.kind === 'brand' ? 'Brand' : 'Lead'}
-                                  </span>
-                                  <span className="text-xs font-extrabold text-[#020202] truncate">
-                                    {item.displayName}
+                          adminBellItems.map((entry) =>
+                            entry.type === 'email' ? (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                onClick={() => handleOpenEmailReply(entry.emailItem)}
+                                className="w-full text-left p-3.5 hover:bg-blue-50/40 transition-colors cursor-pointer space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase shrink-0 ${
+                                        entry.emailItem.kind === 'brand'
+                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                          : entry.emailItem.kind === 'affiliate'
+                                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                          : 'bg-[#0052FF]/10 text-[#0052FF]'
+                                      }`}
+                                    >
+                                      Email ·{' '}
+                                      {entry.emailItem.kind === 'brand'
+                                        ? 'Brand'
+                                        : entry.emailItem.kind === 'affiliate'
+                                        ? 'Affiliate'
+                                        : 'Lead'}
+                                    </span>
+                                    <span className="text-xs font-extrabold text-[#020202] truncate">
+                                      {entry.emailItem.displayName}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 font-semibold shrink-0">
+                                    {new Date(entry.emailItem.message.sent_at).toLocaleTimeString('en-AU', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
                                   </span>
                                 </div>
-                                <span className="text-[10px] text-slate-400 font-semibold shrink-0">
-                                  {new Date(item.message.sent_at).toLocaleTimeString('en-AU', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })}
-                                </span>
-                              </div>
-                              <div className="text-[11px] font-bold text-[#0052FF] truncate">
-                                {item.message.subject}
-                              </div>
-                              <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
-                                {item.message.snippet || item.message.body_text}
-                              </p>
-                            </button>
-                          ))
+                                <div className="text-[11px] font-bold text-[#0052FF] truncate">
+                                  {entry.emailItem.message.subject}
+                                </div>
+                                <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                  {entry.emailItem.message.snippet || entry.emailItem.message.body_text}
+                                </p>
+                              </button>
+                            ) : (
+                              <button
+                                key={entry.id}
+                                type="button"
+                                onClick={() => handleOpenInternalMessageNotif(entry.chatItem)}
+                                className="w-full text-left p-3.5 hover:bg-purple-50/40 transition-colors cursor-pointer space-y-1"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase shrink-0 bg-purple-50 text-purple-700 border border-purple-200">
+                                      Chat · {entry.chatItem.roleLabel}
+                                    </span>
+                                    <span className="text-xs font-extrabold text-[#020202] truncate">
+                                      {entry.chatItem.displayName}
+                                    </span>
+                                  </div>
+                                  <span className="text-[10px] text-slate-400 font-semibold shrink-0">
+                                    {new Date(entry.chatItem.message.created_at).toLocaleTimeString('en-AU', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })}
+                                  </span>
+                                </div>
+                                {entry.chatItem.message.subject && (
+                                  <div className="text-[11px] font-bold text-purple-600 truncate">
+                                    {entry.chatItem.message.subject}
+                                  </div>
+                                )}
+                                <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                  {entry.chatItem.message.body}
+                                </p>
+                              </button>
+                            )
+                          )
                         )}
                       </div>
                     </div>
@@ -4497,9 +4808,9 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   className="relative p-1.5 text-slate-455 hover:text-slate-800 transition-colors cursor-pointer"
                 >
                   <Mail className="h-4.5 w-4.5" />
-                  {liveMessages.length > 0 && (
+                  {unreadInternalMessages.length > 0 && (
                     <span className="absolute -top-0.5 -right-0.5 bg-purple-600 text-white text-[7px] font-black h-3 px-1 rounded-full flex items-center justify-center min-w-3 border border-white">
-                      {liveMessages.length}
+                      {unreadInternalMessages.length}
                     </span>
                   )}
                 </button>
@@ -4620,9 +4931,26 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
         {/* 3. SCROLLABLE CONTENT AREA */}
         <main className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6 bg-slate-50">
 
-          {/* LIVE TOP ADMIN REPLY NOTIFICATION BAR (appears automatically when new Lead/Brand replies arrive) */}
-          {visibleReplyBannerItems.length > 0 && (() => {
-            const latestReply = visibleReplyBannerItems[0];
+          {/* LIVE TOP ADMIN NOTIFICATION BAR (Internal Messages + Lead/Brand Email Replies) */}
+          {visibleTopNotifItems.length > 0 && (() => {
+            const latest = visibleTopNotifItems[0];
+            const isEmail = latest.type === 'email';
+            const badgeKind = isEmail
+              ? latest.emailItem.kind === 'brand'
+                ? 'Brand Email'
+                : latest.emailItem.kind === 'affiliate'
+                ? 'Affiliate Email'
+                : 'Lead Email'
+              : `${latest.chatItem.roleLabel} Chat`;
+            const titleName = isEmail ? latest.emailItem.displayName : latest.chatItem.displayName;
+            const subInfo = isEmail ? `(${latest.emailItem.senderEmail})` : '';
+            const subjectLine = isEmail
+              ? latest.emailItem.message.subject
+              : latest.chatItem.message.subject || 'Internal Portal Message';
+            const previewLine = isEmail
+              ? latest.emailItem.message.snippet || latest.emailItem.message.body_text
+              : latest.chatItem.message.body;
+
             return (
               <div className="rounded-2xl bg-gradient-to-r from-[#0052FF] to-[#1D4ED8] text-white p-4 shadow-md border border-blue-400/30 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-in slide-in-from-top-2 duration-200 text-left">
                 <div className="flex items-start gap-3 min-w-0">
@@ -4632,25 +4960,25 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400 text-[#020202]">
-                        {visibleReplyBannerItems.length === 1
-                          ? 'New Email Reply'
-                          : `${visibleReplyBannerItems.length} New Email Replies`}
+                        {visibleTopNotifItems.length === 1
+                          ? isEmail
+                            ? 'New Email Reply'
+                            : 'New Message'
+                          : `${visibleTopNotifItems.length} New Notifications`}
                       </span>
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white/15 text-white">
-                        {latestReply.kind === 'brand' ? 'Brand' : 'Lead'}
+                        {badgeKind}
                       </span>
                       <span className="text-xs font-extrabold text-white truncate">
-                        {latestReply.displayName}
+                        {titleName}
                       </span>
-                      <span className="text-[11px] text-white/75 truncate">
-                        ({latestReply.senderEmail})
-                      </span>
+                      {subInfo && (
+                        <span className="text-[11px] text-white/75 truncate">{subInfo}</span>
+                      )}
                     </div>
                     <div className="text-xs font-bold text-white/95 truncate">
-                      {latestReply.message.subject} —{' '}
-                      <span className="font-normal text-white/80">
-                        {latestReply.message.snippet || latestReply.message.body_text}
-                      </span>
+                      {subjectLine} —{' '}
+                      <span className="font-normal text-white/80">{previewLine}</span>
                     </div>
                   </div>
                 </div>
@@ -4658,25 +4986,42 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => handleOpenEmailReply(latestReply)}
+                    onClick={() =>
+                      isEmail
+                        ? handleOpenEmailReply(latest.emailItem)
+                        : handleOpenInternalMessageNotif(latest.chatItem)
+                    }
                     className="h-8 px-4 rounded-full bg-white text-[#0052FF] hover:bg-blue-50 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
                   >
-                    <Mail className="h-3.5 w-3.5" /> Open &amp; Reply
+                    {isEmail ? (
+                      <>
+                        <Mail className="h-3.5 w-3.5" /> Open &amp; Reply
+                      </>
+                    ) : (
+                      <>
+                        <MessageSquare className="h-3.5 w-3.5" /> Open Chat
+                      </>
+                    )}
                   </button>
-                  {visibleReplyBannerItems.length > 1 && (
+                  {visibleTopNotifItems.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setShowReplyNotifs(true)}
                       className="h-8 px-3 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-[11px] font-bold cursor-pointer transition-colors"
                     >
-                      View All ({visibleReplyBannerItems.length})
+                      View All ({visibleTopNotifItems.length})
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={async () => {
-                      await markEmailMessageRead(latestReply.message.id);
-                      await loadGmailData();
+                      if (isEmail) {
+                        await markEmailMessageRead(latest.emailItem.message.id);
+                        await loadGmailData();
+                      } else {
+                        await markConversationRead(profile.id, latest.chatItem.message.sender_id);
+                        await loadMessages();
+                      }
                     }}
                     className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/20 text-white/90 text-[11px] font-bold cursor-pointer transition-colors"
                   >
@@ -4687,7 +5032,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                     onClick={() =>
                       setDismissedReplyBannerIds((prev) => [
                         ...prev,
-                        ...visibleReplyBannerItems.map((i) => i.message.id),
+                        ...visibleTopNotifItems.map((i) => i.id),
                       ])
                     }
                     className="p-1.5 rounded-full hover:bg-white/15 text-white/80 hover:text-white cursor-pointer"
@@ -5140,6 +5485,15 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
                     <button
                       type="button"
+                      disabled={syncingAllBrands || advertiserProfiles.length === 0}
+                      onClick={handleSyncAllBrandTracking}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-3.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${syncingAllBrands ? 'animate-spin' : ''}`} />
+                      <span>{syncingAllBrands ? 'Syncing Tracking...' : 'Sync All Tracking'}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setShowTemplatesModal(true)}
                       className="bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] font-bold text-xs h-9 px-3.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
                     >
@@ -5166,6 +5520,7 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                         setNewUserContactRole('');
                         setNewUserBusinessAddress('');
                         setNewUserAbn('');
+                        setNewUserTargetCountries(['AU']);
                         setShowAddUserModal(true);
                       }}
                       className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
@@ -5175,38 +5530,103 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   </div>
                 </div>
 
+                {/* Tracking Integration Overview Strip */}
+                {(() => {
+                  const counts = advertiserProfiles.reduce(
+                    (acc, b) => {
+                      const tk = brandTrackingMap[b.id];
+                      const bConvs = conversions.filter(
+                        (cv) => campaigns.find((c) => c.id === cv.campaign_id)?.advertiser_id === b.id
+                      ).length;
+                      const bClicks = clicks.filter((cl) => cl.campaign?.advertiser_id === b.id).length;
+                      const st =
+                        tk?.integration_status && tk.integration_status !== 'not_checked'
+                          ? tk.integration_status
+                          : bConvs > 0
+                          ? 'verified'
+                          : bClicks > 0
+                          ? 'partial'
+                          : 'not_checked';
+                      acc[st] = (acc[st] || 0) + 1;
+                      return acc;
+                    },
+                    { verified: 0, partial: 0, warning: 0, missing: 0, not_checked: 0 } as Record<string, number>
+                  );
+                  return (
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                      <div className="bg-white rounded-xl border border-slate-100 shadow-2xs p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">
+                          Tracking Verified
+                        </div>
+                        <div className="text-xl font-extrabold text-emerald-700 mt-0.5">{counts.verified}</div>
+                        <div className="text-[10px] text-slate-400 font-semibold">Pixel or postback confirmed</div>
+                      </div>
+                      <div className="bg-white rounded-xl border border-slate-100 shadow-2xs p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-sky-600">
+                          Clicks Only
+                        </div>
+                        <div className="text-xl font-extrabold text-sky-700 mt-0.5">{counts.partial}</div>
+                        <div className="text-[10px] text-slate-400 font-semibold">Clicks live, awaiting pixel/sales</div>
+                      </div>
+                      <div className="bg-white rounded-xl border border-slate-100 shadow-2xs p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">
+                          Needs Setup / Issue
+                        </div>
+                        <div className="text-xl font-extrabold text-amber-700 mt-0.5">
+                          {counts.warning + counts.missing}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-semibold">Pixel not found or unreachable</div>
+                      </div>
+                      <div className="bg-white rounded-xl border border-slate-100 shadow-2xs p-3.5">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                          Not Synced Yet
+                        </div>
+                        <div className="text-xl font-extrabold text-slate-700 mt-0.5">{counts.not_checked}</div>
+                        <div className="text-[10px] text-slate-400 font-semibold">Click Sync All Tracking to scan</div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-slate-50/50 border-b border-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-455">
                           <th className="py-4 px-6">Brand Details</th>
-                          <th className="py-4 px-6">Starting Country</th>
-                          <th className="py-4 px-6">Campaigns Count</th>
-                          <th className="py-4 px-6">Total Clicks</th>
-                          <th className="py-4 px-6 text-right">Unpaid Balance</th>
+                          <th className="py-4 px-5">Tracking &amp; Sync</th>
+                          <th className="py-4 px-4">Target Audience</th>
+                          <th className="py-4 px-4">Campaigns</th>
+                          <th className="py-4 px-4">Clicks / Sales</th>
+                          <th className="py-4 px-4 text-right">Unpaid Balance</th>
                           <th className="py-4 px-6 text-center">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs">
                         {profiles.filter(p => p.user_type === 'advertiser').length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="py-12 text-center text-slate-400 font-bold">No brands found. Setup a new brand account to start.</td>
+                            <td colSpan={7} className="py-12 text-center text-slate-400 font-bold">No brands found. Setup a new brand account to start.</td>
                           </tr>
                         ) : (
                           profiles.filter(p => p.user_type === 'advertiser').map((p) => {
-                            const country = (() => {
-                              if (p.email.endsWith('.au')) return { flag: '🇦🇺', code: 'AU', name: 'Australia' };
-                              if (p.email.endsWith('.uk') || p.email.endsWith('.co.uk')) return { flag: '🇬🇧', code: 'GB', name: 'United Kingdom' };
-                              if (p.email.endsWith('.nz')) return { flag: '🇳🇿', code: 'NZ', name: 'New Zealand' };
-                              const charCode = p.id.charCodeAt(0) || 0;
-                              if (charCode % 3 === 0) return { flag: '🇺🇸', code: 'US', name: 'United States' };
-                              if (charCode % 3 === 1) return { flag: '🇬🇧', code: 'GB', name: 'United Kingdom' };
-                              return { flag: '🇦🇺', code: 'AU', name: 'Australia' };
-                            })();
+                            const brandTargetCountries = parseTargetCountries(p.target_countries);
 
                             const brandCampaigns = campaigns.filter(c => c.advertiser_id === p.id);
+                            const brandCampaignIds = new Set(brandCampaigns.map((c) => c.id));
                             const brandClicks = clicks.filter(c => c.campaign?.advertiser_id === p.id).length;
+                            const brandConversions = conversions.filter((cv) => brandCampaignIds.has(cv.campaign_id)).length;
+                            const brandTracking = brandTrackingMap[p.id];
+                            const effectiveTrackingStatus =
+                              brandTracking?.integration_status && brandTracking.integration_status !== 'not_checked'
+                                ? brandTracking.integration_status
+                                : brandConversions > 0
+                                ? 'verified'
+                                : brandClicks > 0
+                                ? 'partial'
+                                : 'not_checked';
+                            const trackingBadge = getTrackingStatusBadgeMeta(effectiveTrackingStatus);
+                            const TrackingBadgeIcon = trackingBadge.Icon;
+                            const isSyncingThisBrand = Boolean(syncingBrandIds[p.id]);
                             
                             // Connected affiliates are publishers who have tracking links for this brand's campaigns
                             const connectedLinks = affiliateLinks.filter(l => l.campaign?.advertiser_id === p.id);
@@ -5286,15 +5706,85 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                       </div>
                                     </div>
                                   </td>
-                                  <td className="py-4 px-6">
-                                    <span className="flex items-center gap-1.5 font-semibold text-slate-555">
-                                      <span>{country.flag}</span>
-                                      <span>{country.code}</span>
-                                    </span>
+                                  <td className="py-4 px-5" onClick={(e) => e.stopPropagation()}>
+                                    <div className="space-y-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => setExpandedUserId(p.id)}
+                                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold cursor-pointer transition-opacity hover:opacity-85 ${trackingBadge.pillClass}`}
+                                          title={brandTracking?.last_sync_summary || 'Click to expand full tracking diagnostics'}
+                                        >
+                                          <TrackingBadgeIcon className="h-3 w-3 shrink-0" />
+                                          <span>{trackingBadge.label}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={isSyncingThisBrand}
+                                          onClick={() => handleSyncBrandTracking(p, false)}
+                                          className="h-6 px-2 rounded-full bg-slate-100 hover:bg-[#0052FF] text-slate-600 hover:text-white text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                          title="Scan website for rm-pixel.js & sync live click/postback health"
+                                        >
+                                          <RefreshCw className={`h-2.5 w-2.5 ${isSyncingThisBrand ? 'animate-spin' : ''}`} />
+                                          <span>{isSyncingThisBrand ? '...' : 'Sync'}</span>
+                                        </button>
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 font-semibold truncate max-w-[200px]">
+                                        {brandTracking?.platform_detected ? `${brandTracking.platform_detected} · ` : ''}
+                                        {brandTracking?.pixel_detected
+                                          ? 'Pixel ✓'
+                                          : brandTracking?.last_sync_checked_at
+                                          ? 'No Pixel'
+                                          : 'Not scanned'}
+                                        {brandTracking?.last_sync_checked_at
+                                          ? ` · ${formatRelativeSyncTime(brandTracking.last_sync_checked_at)}`
+                                          : ''}
+                                      </div>
+                                    </div>
                                   </td>
-                                  <td className="py-4 px-6 font-bold text-slate-600">{brandCampaigns.length} Campaigns</td>
-                                  <td className="py-4 px-6 font-bold text-slate-600">{brandClicks} Clicks</td>
-                                  <td className="py-4 px-6 text-right font-sans">
+                                  <td className="py-4 px-4" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditBrand(p)}
+                                      className="group flex flex-wrap items-center gap-1 text-left cursor-pointer"
+                                      title="Click to edit Target Audience countries"
+                                    >
+                                      {brandTargetCountries.length === 0 ? (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 group-hover:bg-[#0052FF]/10 text-slate-500 group-hover:text-[#0052FF] text-[10px] font-bold transition-colors">
+                                          + Set Audience
+                                        </span>
+                                      ) : (
+                                        <>
+                                          {brandTargetCountries.slice(0, 3).map((code) => {
+                                            const meta = getCountryMeta(code);
+                                            return (
+                                              <span
+                                                key={code}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 group-hover:bg-[#0052FF]/10 text-slate-700 group-hover:text-[#0052FF] text-[10px] font-bold transition-colors"
+                                              >
+                                                <span>{meta.flag}</span>
+                                                <span>{meta.code}</span>
+                                              </span>
+                                            );
+                                          })}
+                                          {brandTargetCountries.length > 3 && (
+                                            <span className="px-1.5 py-0.5 rounded-full bg-[#0052FF]/10 text-[#0052FF] text-[10px] font-extrabold">
+                                              +{brandTargetCountries.length - 3}
+                                            </span>
+                                          )}
+                                          <Pencil className="h-2.5 w-2.5 text-slate-300 group-hover:text-[#0052FF] ml-0.5 transition-colors" />
+                                        </>
+                                      )}
+                                    </button>
+                                  </td>
+                                  <td className="py-4 px-4 font-bold text-slate-600">{brandCampaigns.length}</td>
+                                  <td className="py-4 px-4 font-bold text-slate-600">
+                                    <div>{brandClicks} Clicks</div>
+                                    <div className="text-[10px] font-semibold text-emerald-600">
+                                      {brandConversions} Sale{brandConversions === 1 ? '' : 's'}
+                                    </div>
+                                  </td>
+                                  <td className="py-4 px-4 text-right font-sans">
                                     <div className="font-bold text-slate-800">
                                       ${(() => {
                                         const unpaidInvoices = adminInvoices.filter(inv => inv.advertiser_id === p.id && inv.status === 'payable');
@@ -5349,9 +5839,25 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
 
                                 {expandedUserId === p.id && (
                                   <tr className="bg-slate-50/50">
-                                    <td colSpan={6} className="px-6 py-4 border-t border-slate-100/50">
+                                    <td colSpan={7} className="px-6 py-4 border-t border-slate-100/50">
                                       <div className="bg-white rounded-2xl border border-slate-150 p-5 space-y-6 shadow-sm animate-in slide-in-from-top-2 duration-200 text-left">
                                         
+                                        {/* Live Tracking Integration & Sync Health Panel */}
+                                        <BrandTrackingHealthPanel
+                                          brand={p}
+                                          tracking={brandTracking}
+                                          brandCampaigns={brandCampaigns}
+                                          brandLinks={connectedLinks}
+                                          liveClickCount={brandClicks}
+                                          liveConversionCount={brandConversions}
+                                          syncing={isSyncingThisBrand}
+                                          onSyncBrand={async () => {
+                                            await handleSyncBrandTracking(p, false);
+                                          }}
+                                          onTestCompleted={loadData}
+                                          onEmailBrand={() => setEmailBrandProfile(p)}
+                                        />
+
                                         {/* Brand Profile & Contact Details */}
                                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                                           {/* Contact Details Card */}
@@ -5470,6 +5976,36 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                               <div><span className="text-slate-400 font-bold">Company Website:</span> {p.website ? <a href={p.website} target="_blank" rel="noreferrer" className="text-[#0052FF] underline ml-1 break-all">{p.website}</a> : 'Not provided'}</div>
                                               <div><span className="text-slate-400 font-bold">Industry Category:</span> {p.channels || 'Not provided'}</div>
                                               <div><span className="text-slate-400 font-bold">Monthly Ad Budget:</span> {p.traffic || 'Not provided'}</div>
+                                              <div className="pt-1.5 border-t border-slate-200/60">
+                                                <div className="flex items-center justify-between mb-1.5">
+                                                  <span className="text-slate-400 font-bold">Target Audience:</span>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handleOpenEditBrand(p)}
+                                                    className="text-[10px] font-extrabold text-[#0052FF] hover:underline cursor-pointer"
+                                                  >
+                                                    Edit Countries
+                                                  </button>
+                                                </div>
+                                                {brandTargetCountries.length === 0 ? (
+                                                  <span className="text-slate-400 italic text-[11px]">No target countries set</span>
+                                                ) : (
+                                                  <div className="flex flex-wrap gap-1">
+                                                    {brandTargetCountries.map((code) => {
+                                                      const meta = getCountryMeta(code);
+                                                      return (
+                                                        <span
+                                                          key={code}
+                                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-700"
+                                                        >
+                                                          <span>{meta.flag}</span>
+                                                          <span>{meta.name}</span>
+                                                        </span>
+                                                      );
+                                                    })}
+                                                  </div>
+                                                )}
+                                              </div>
                                             </div>
                                           </div>
                                         </div>
@@ -5710,25 +6246,42 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 font-sans">Affiliate Management</h3>
-                    <p className="text-xs text-slate-555 font-medium">Monitor active affiliate publishers, audit onboarding answers, and track traffic click stats.</p>
+                    <p className="text-xs text-slate-555 font-medium">Monitor active affiliate publishers, message them via Gmail with templates &amp; read receipts, and track traffic click stats.</p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setNewUserType('publisher');
-                      setNewUserFullName('');
-                      setNewUserEmail('');
-                      setNewUserBalance('0.00');
-                      setNewUserBusiness('');
-                      setNewUserWebsite('');
-                      setNewUserChannels('');
-                      setNewUserTraffic('');
-                      setNewUserApproval('approved');
-                      setShowAddUserModal(true);
-                    }}
-                    className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm self-start sm:self-center"
-                  >
-                    <Plus className="h-4 w-4" /> Setup New Affiliate
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplatesModal(true)}
+                      className="bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] font-bold text-xs h-9 px-3.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Email Templates
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowGmailSettingsModal(true)}
+                      className="bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] font-bold text-xs h-9 px-3.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    >
+                      <Settings className="h-3.5 w-3.5" />{' '}
+                      {gmailConnection?.gmail_email ? 'Email Settings' : 'Connect Gmail'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setNewUserType('publisher');
+                        setNewUserFullName('');
+                        setNewUserEmail('');
+                        setNewUserBalance('0.00');
+                        setNewUserBusiness('');
+                        setNewUserWebsite('');
+                        setNewUserChannels('');
+                        setNewUserTraffic('');
+                        setNewUserApproval('approved');
+                        setShowAddUserModal(true);
+                      }}
+                      className="bg-[#0052FF] hover:bg-blue-650 text-white font-bold text-xs h-9 px-4 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-sm"
+                    >
+                      <Plus className="h-4 w-4" /> Setup New Affiliate
+                    </button>
+                  </div>
                 </div>
 
                 <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -5781,13 +6334,41 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                         </div>
                                       )}
                                       <div className="space-y-0.5 min-w-0">
-                                        <div className="flex items-center gap-1.5">
-                                          <span className="font-bold text-slate-800 truncate">{p.full_name || 'No Name'}</span>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="font-bold text-slate-800 truncate">{p.business_name || p.full_name || 'No Name'}</span>
                                           {p.approval_status === 'pending' && (
                                             <span className="bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0">
                                               Pending Review
                                             </span>
                                           )}
+                                          {getAffiliateUnreadReplyCount(p) > 0 && (
+                                            <span className="bg-emerald-500 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full shrink-0 animate-pulse">
+                                              {getAffiliateUnreadReplyCount(p)} New Reply
+                                            </span>
+                                          )}
+                                          {(() => {
+                                            const rr = getAffiliateReadReceipt(p);
+                                            if (!rr) return null;
+                                            return rr.openCount > 0 ? (
+                                              <span
+                                                className="inline-flex items-center gap-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0"
+                                                title={
+                                                  rr.lastOpenedAt
+                                                    ? `Email read ${rr.openCount}× · Last opened ${new Date(rr.lastOpenedAt).toLocaleString('en-AU')}`
+                                                    : `Email read ${rr.openCount}×`
+                                                }
+                                              >
+                                                <CheckCheck className="h-2.5 w-2.5" /> Read{rr.openCount > 1 ? ` ${rr.openCount}×` : ''}
+                                              </span>
+                                            ) : (
+                                              <span
+                                                className="inline-flex items-center gap-0.5 bg-slate-100 text-slate-500 text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0"
+                                                title="Last tracked email delivered — not opened yet"
+                                              >
+                                                <Check className="h-2.5 w-2.5" /> Unread
+                                              </span>
+                                            );
+                                          })()}
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[10px] text-slate-455">
                                           <span className="truncate">{p.email}</span>
@@ -5831,13 +6412,27 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                     <div className="font-bold text-slate-800">+${earnings.toFixed(2)} AUD</div>
                                   </td>
                                   <td className="py-4 px-6 font-sans text-center" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex items-center justify-center gap-2">
+                                    <div className="flex items-center justify-center gap-2 flex-wrap">
                                       {!isSelf && p.approval_status === 'pending' && (
                                         <button
                                           onClick={() => handleApproveUser(p.id)}
                                           className="bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-600 font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[10px]"
                                         >
                                           Approve
+                                        </button>
+                                      )}
+                                      {!isSelf && (
+                                        <button
+                                          onClick={() => setEmailAffiliateProfile(p)}
+                                          className="relative bg-[#0052FF] hover:bg-[#003ECC] text-white font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer text-[10px] inline-flex items-center gap-1 shadow-2xs"
+                                          title={`Email ${p.contact_email || p.email}`}
+                                        >
+                                          <Mail className="h-3 w-3" /> Email
+                                          {getAffiliateUnreadReplyCount(p) > 0 && (
+                                            <span className="ml-0.5 bg-amber-400 text-[#020202] text-[8px] font-black px-1.5 rounded-full">
+                                              {getAffiliateUnreadReplyCount(p)}
+                                            </span>
+                                          )}
                                         </button>
                                       )}
                                       {!isSelf && (
@@ -5903,7 +6498,46 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                             ) : (
                                               <div className="text-slate-400 italic">This publisher has not completed onboarding details yet.</div>
                                             )}
+                                            <div className="pt-2 flex flex-wrap items-center gap-2">
+                                              <button
+                                                type="button"
+                                                onClick={() => setEmailAffiliateProfile(p)}
+                                                className="h-8 px-3 rounded-full bg-[#0052FF] hover:bg-[#003ECC] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                              >
+                                                <Mail className="h-3 w-3" /> Open Full Email Drawer
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const match = contacts.find((c) => c.id === p.id) || p;
+                                                  setSelectedContact(match);
+                                                  setActiveTab('messages');
+                                                }}
+                                                className="h-8 px-3 rounded-full bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                                              >
+                                                <MessageSquare className="h-3 w-3" /> Open Portal Chat
+                                              </button>
+                                            </div>
                                           </div>
+                                        </div>
+
+                                        {/* Inline 2-Way Affiliate Email / Gmail Chat Thread */}
+                                        <div className="pt-2 border-t border-slate-100">
+                                          <ContactEmailThreadPanel
+                                            audience="affiliate"
+                                            companyName={p.business_name || p.full_name || 'Affiliate'}
+                                            contactName={p.full_name || p.business_name || 'Partner'}
+                                            recipientEmails={[p.contact_email || '', p.email || '']}
+                                            leadId={`pub:${p.id}`}
+                                            connection={gmailConnection}
+                                            allMessages={gmailEmails}
+                                            templates={emailTemplates}
+                                            syncing={gmailSyncing}
+                                            onSyncNow={runGmailSync}
+                                            onMessagesChange={loadGmailData}
+                                            onOpenTemplates={() => setShowTemplatesModal(true)}
+                                            onOpenGmailSettings={() => setShowGmailSettingsModal(true)}
+                                          />
                                         </div>
                                       </div>
                                     </td>
@@ -6093,6 +6727,14 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                 value={newUserBusinessAddress}
                                 onChange={(e) => setNewUserBusinessAddress(e.target.value)}
                                 className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:border-[#0052FF]"
+                              />
+                            </div>
+                            <div className="pt-2 border-t border-slate-200/70">
+                              <TargetAudienceSelector
+                                value={newUserTargetCountries}
+                                onChange={setNewUserTargetCountries}
+                                label="Target Audience (Countries)"
+                                helperText=""
                               />
                             </div>
                           </div>
@@ -6295,6 +6937,14 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                             className="w-full bg-slate-50/70 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#0052FF] focus:bg-white"
                           />
                         </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100">
+                        <TargetAudienceSelector
+                          value={editBrandTargetCountries}
+                          onChange={setEditBrandTargetCountries}
+                          label="Target Audience (Countries)"
+                        />
                       </div>
                     </div>
 
@@ -6834,6 +7484,98 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                   emailBrandProfile.email || '',
                 ]}
                 leadId={`adv:${emailBrandProfile.id}`}
+                connection={gmailConnection}
+                allMessages={gmailEmails}
+                templates={emailTemplates}
+                syncing={gmailSyncing}
+                onSyncNow={runGmailSync}
+                onMessagesChange={loadGmailData}
+                onOpenTemplates={() => setShowTemplatesModal(true)}
+                onOpenGmailSettings={() => setShowGmailSettingsModal(true)}
+              />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* AFFILIATE EMAIL SLIDE-OVER DRAWER (2-Way Gmail Thread + Templates + Read Receipts) */}
+      {emailAffiliateProfile && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[2px] animate-in fade-in duration-150">
+          <div className="flex-1" onClick={() => setEmailAffiliateProfile(null)} />
+          <aside className="w-full max-w-xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200 text-left">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4 bg-slate-50/60 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                {emailAffiliateProfile.avatar_url ? (
+                  <img
+                    src={emailAffiliateProfile.avatar_url}
+                    alt=""
+                    className="h-10 w-10 rounded-xl object-cover border border-slate-200 bg-white shrink-0"
+                  />
+                ) : (
+                  <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-extrabold text-sm shrink-0">
+                    {(emailAffiliateProfile.business_name || emailAffiliateProfile.full_name || 'A')
+                      .charAt(0)
+                      .toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[9px] font-extrabold uppercase">
+                      Affiliate Email
+                    </span>
+                  </div>
+                  <h2 className="text-base font-extrabold text-[#020202] truncate mt-0.5">
+                    {emailAffiliateProfile.business_name || emailAffiliateProfile.full_name}
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium truncate">
+                    {emailAffiliateProfile.full_name} ·{' '}
+                    {emailAffiliateProfile.contact_email || emailAffiliateProfile.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailAffiliateProfile(null)}
+                className="p-2 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-xl cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs">
+                <div className="space-y-0.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    Affiliate Email Address
+                  </div>
+                  <div className="font-semibold text-slate-700">
+                    {emailAffiliateProfile.contact_email || emailAffiliateProfile.email}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const match =
+                      contacts.find((c) => c.id === emailAffiliateProfile.id) || emailAffiliateProfile;
+                    setSelectedContact(match);
+                    setEmailAffiliateProfile(null);
+                    setActiveTab('messages');
+                  }}
+                  className="h-8 px-3 rounded-full bg-white border border-slate-200 hover:border-[#0052FF]/40 text-slate-700 hover:text-[#0052FF] text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" /> Open Portal Chat
+                </button>
+              </div>
+
+              <ContactEmailThreadPanel
+                audience="affiliate"
+                companyName={emailAffiliateProfile.business_name || emailAffiliateProfile.full_name || 'Affiliate'}
+                contactName={emailAffiliateProfile.full_name || emailAffiliateProfile.business_name || 'Partner'}
+                recipientEmails={[
+                  emailAffiliateProfile.contact_email || '',
+                  emailAffiliateProfile.email || '',
+                ]}
+                leadId={`pub:${emailAffiliateProfile.id}`}
                 connection={gmailConnection}
                 allMessages={gmailEmails}
                 templates={emailTemplates}

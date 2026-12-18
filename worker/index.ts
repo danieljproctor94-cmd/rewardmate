@@ -1,6 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
 
 import { handleGmailRequest, runScheduledGmailSync } from './gmail';
+import { handleTrackingCheckRequest } from './trackingCheck';
 
 interface Env {
   ASSETS: Fetcher;
@@ -285,6 +286,11 @@ export default {
     if (pathname.startsWith('/api/gmail/')) {
       const gmailResponse = await handleGmailRequest(request, env, url);
       if (gmailResponse) return gmailResponse;
+    }
+
+    if (pathname === '/api/tracking/check-brand') {
+      const trackingResp = await handleTrackingCheckRequest(request, env, url);
+      if (trackingResp) return trackingResp;
     }
 
     if (pathname === '/health') {

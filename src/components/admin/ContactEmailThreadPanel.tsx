@@ -24,7 +24,7 @@ import type {
 } from '../../lib/gmailApi';
 
 interface ContactEmailThreadPanelProps {
-  audience: 'lead' | 'brand';
+  audience: 'lead' | 'brand' | 'affiliate';
   companyName: string;
   contactName: string;
   /** Primary & optional alternate email addresses added on this Lead or Brand */
@@ -156,7 +156,10 @@ export function ContactEmailThreadPanel({
   // Sort templates so relevant audience templates appear first
   const sortedTemplates = useMemo(() => {
     return [...templates].sort((a, b) => {
-      const score = (c: string) => (c === audience ? 0 : c === 'all' ? 1 : 2);
+      const score = (c: string) => {
+        if (audience === 'affiliate') return c === 'all' ? 0 : 1;
+        return c === audience ? 0 : c === 'all' ? 1 : 2;
+      };
       const diff = score(a.category) - score(b.category);
       return diff !== 0 ? diff : a.name.localeCompare(b.name);
     });

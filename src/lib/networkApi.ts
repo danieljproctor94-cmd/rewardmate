@@ -16,11 +16,46 @@ export interface TrafficSource {
   created_at: string;
 }
 
+export type BrandIntegrationStatus =
+  | 'verified'
+  | 'partial'
+  | 'warning'
+  | 'missing'
+  | 'not_checked';
+
+export interface BrandTrackingSyncDetails {
+  has_tracking_key?: boolean;
+  pixel_script_found?: boolean;
+  conversion_call_found?: boolean;
+  postback_url_found?: boolean;
+  campaigns_count?: number;
+  active_campaigns_count?: number;
+  affiliate_links_count?: number;
+  click_count?: number;
+  last_click_at?: string | null;
+  conversion_count?: number;
+  last_conversion_at?: string | null;
+  attribution_methods?: string[];
+  checked_urls?: string[];
+  fetch_error?: string | null;
+}
+
 export interface AdvertiserTrackingKey {
   advertiser_id: string;
   postback_secret: string;
   webhook_url?: string | null;
   cookie_window_days: number;
+  integration_status?: BrandIntegrationStatus;
+  pixel_detected?: boolean;
+  pixel_url_checked?: string | null;
+  platform_detected?: string | null;
+  site_reachable?: boolean | null;
+  site_http_status?: number | null;
+  click_tracking_ok?: boolean | null;
+  postback_verified?: boolean;
+  last_sync_checked_at?: string | null;
+  last_sync_summary?: string | null;
+  last_sync_details?: BrandTrackingSyncDetails | null;
   created_at: string;
   updated_at: string;
 }
@@ -375,6 +410,71 @@ export async function updateAdvertiserCookieWindow(
     .update({ cookie_window_days: safeDays, updated_at: new Date().toISOString() })
     .eq('advertiser_id', advertiserId);
   if (error) throw error;
+}
+
+export async function getAllBrandTrackingKeys(): Promise<Record<string, AdvertiserTrackingKey>> {
+  if (!isSupabaseConfigured) return {};
+  const { data, error } = await supabase
+    .from('advertiser_tracking_keys')
+    .select('*');
+  if (error) {
+    console.warn('Could not load brand tracking keys:', error.message);
+    return {};
+  }
+  const map: Record<string, AdvertiserTrackingKey> = {};
+  for (const row of (data || []) as AdvertiserTrackingKey[]) {
+    map[row.advertiser_id] = row;
+  }
+  return map;
+}
+
+export async function checkBrandTrackingHealth(params: {
+  advertiser_id: string;
+  website_url?: string | null;
+  campaign_urls?: string[];
+}): Promise<AdvertiserTrackingKey> {
+  if (!isSupabaseConfigured) {
+    throw new Error('Supabase is not configured.');
+  }
+  const { data: sessData, error: sessErr } = await supabase.auth.getSession();
+  if (sessErr || !sessData.session?.access_token) {
+    throw new Error('Your admin session expired. Please sign in again.');
+  }
+  const token = sessData.session.access_token;
+
+  const tryFetch = async (url: string) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(params),
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      return { isHtmlFallback: true as const, res, json: null };
+    }
+    const json = await res.json().catch(() => ({}));
+    return { isHtmlFallback: false as const, res, json };
+  };
+
+  let attempt = await tryFetch('/api/tracking/check-brand');
+  if (
+    attempt.isHtmlFallback &&
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    attempt = await tryFetch('https://app.rewardmate.com.au/api/tracking/check-brand');
+  }
+
+  if (attempt.isHtmlFallback) {
+    throw new Error('Tracking verification endpoint is unavailable on this host.');
+  }
+  if (!attempt.res.ok || !attempt.json?.ok || !attempt.json?.tracking) {
+    throw new Error(attempt.json?.error || `Tracking check failed (${attempt.res.status})`);
+  }
+  return attempt.json.tracking as AdvertiserTrackingKey;
 }
 
 // ============================================================

@@ -654,15 +654,32 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
   const commissionsLinePath = getBezierPath(commissionsPoints);
   const commissionsAreaPath = commissionsPoints.length > 0 ? `${commissionsLinePath} L 1000 175 L 0 175 Z` : '';
 
-  // Dynamic Notifications based on Conversions & Program Applications
+  // Dynamic Notifications based on Unread Internal Messages, Conversions & Program Applications
   const liveNotifications = [
+    ...messages
+      .filter((m) => m.receiver_id === profile.id && !m.read)
+      .map((m) => ({
+        id: `msg-${m.id}`,
+        title: `New Message · ${m.sender_name || 'Partner'}`,
+        text: m.body || m.subject || 'You have a new message.',
+        rawTime: new Date(m.created_at).getTime(),
+        time: new Date(m.created_at).toLocaleDateString('en-AU', {
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        type: 'message',
+        senderId: m.sender_id as string | undefined,
+      })),
     ...conversions.map(c => ({
       id: c.id,
       title: c.status === 'approved' ? 'Commission Approved' : c.status === 'rejected' ? 'Conversion Rejected' : 'Conversion Pending',
       text: `Campaign: ${c.campaign_name || 'Offer'}. Payout: $${Number(c.payout).toFixed(2)} AUD.`,
       rawTime: new Date(c.created_at).getTime(),
       time: new Date(c.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-      type: c.status
+      type: c.status,
+      senderId: undefined as string | undefined,
     })),
     ...programApplications.map(app => {
       const campName = campaigns.find(c => c.id === app.campaign_id)?.name || 'Campaign Offer';
@@ -676,7 +693,8 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
             : `Your application to join ${campName} has been submitted for review.`,
         rawTime: new Date(app.created_at).getTime(),
         time: new Date(app.created_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-        type: app.status
+        type: app.status,
+        senderId: undefined as string | undefined,
       };
     })
   ].sort((a, b) => b.rawTime - a.rawTime);
@@ -1057,16 +1075,37 @@ export default function PublisherDashboard({ profile, updateBalance: _updateBala
                       <div className="text-center py-6 text-xs text-slate-400 font-sans">No new notifications.</div>
                     ) : (
                       liveNotifications.map(n => (
-                        <div key={n.id} className="p-2 rounded-xl bg-slate-50 border border-slate-100 space-y-0.5 text-left">
-                          <div className="flex items-center justify-between">
-                            <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                              n.type === 'approved' ? 'bg-emerald-500/10 text-emerald-600' : n.type === 'rejected' ? 'bg-red-500/10 text-red-600' : 'bg-amber-500/10 text-amber-600'
+                        <div
+                          key={n.id}
+                          onClick={async () => {
+                            if (n.type === 'message' && n.senderId) {
+                              const match = contacts.find((c) => c.id === n.senderId);
+                              if (match) setSelectedContact(match);
+                              setActiveTab('messages');
+                              setShowNotifications(false);
+                              await markConversationRead(profile.id, n.senderId);
+                              await loadMessages();
+                            }
+                          }}
+                          className={`p-2 rounded-xl bg-slate-50 border border-slate-100 space-y-0.5 text-left ${
+                            n.type === 'message' ? 'cursor-pointer hover:bg-blue-50/50 transition-colors' : ''
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded truncate ${
+                              n.type === 'message'
+                                ? 'bg-purple-500/10 text-purple-600'
+                                : n.type === 'approved'
+                                ? 'bg-emerald-500/10 text-emerald-600'
+                                : n.type === 'rejected'
+                                ? 'bg-red-500/10 text-red-600'
+                                : 'bg-amber-500/10 text-amber-600'
                             }`}>
                               {n.title}
                             </span>
-                            <span className="text-[9px] text-slate-400 font-semibold">{n.time}</span>
+                            <span className="text-[9px] text-slate-400 font-semibold shrink-0">{n.time}</span>
                           </div>
-                          <p className="text-[10px] text-slate-650 font-medium font-sans leading-tight">{n.text}</p>
+                          <p className="text-[10px] text-slate-650 font-medium font-sans leading-tight line-clamp-2">{n.text}</p>
                         </div>
                       ))
                     )}

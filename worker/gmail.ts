@@ -376,12 +376,12 @@ export async function performGmailSync(
     return { synced: 0, new_inbound: 0, last_synced_at: nowIso };
   }
 
-  // Build quick email -> lead_id lookup from advertiser profiles, contact inquiries, and manual admin_leads
-  const [{ data: advProfiles }, { data: inquiries }, { data: manualLeads }] = await Promise.all([
-    sbRest<Array<{ id: string; email?: string; contact_email?: string }>>(
+  // Build quick email -> lead_id lookup from advertiser & publisher profiles, contact inquiries, and manual admin_leads
+  const [{ data: allProfiles }, { data: inquiries }, { data: manualLeads }] = await Promise.all([
+    sbRest<Array<{ id: string; user_type?: string; email?: string; contact_email?: string }>>(
       env,
       bearerToken,
-      'profiles?user_type=eq.advertiser&select=id,email,contact_email'
+      'profiles?user_type=in.(advertiser,publisher)&select=id,user_type,email,contact_email'
     ),
     sbRest<Array<{ id: string; email?: string }>>(
       env,
@@ -396,9 +396,10 @@ export async function performGmailSync(
   ]);
 
   const emailToLead = new Map<string, string>();
-  for (const p of advProfiles || []) {
-    if (p.email) emailToLead.set(p.email.toLowerCase(), `adv:${p.id}`);
-    if (p.contact_email) emailToLead.set(p.contact_email.toLowerCase(), `adv:${p.id}`);
+  for (const p of allProfiles || []) {
+    const prefix = p.user_type === 'publisher' ? 'pub' : 'adv';
+    if (p.email) emailToLead.set(p.email.toLowerCase(), `${prefix}:${p.id}`);
+    if (p.contact_email) emailToLead.set(p.contact_email.toLowerCase(), `${prefix}:${p.id}`);
   }
   for (const inq of inquiries || []) {
     if (inq.email && !emailToLead.has(inq.email.toLowerCase())) {
