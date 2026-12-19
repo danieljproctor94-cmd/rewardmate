@@ -47,6 +47,7 @@ export function AdvertiserTrackingTab({
   const [savingCurrency, setSavingCurrency] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [copiedBlock, setCopiedBlock] = useState<string | null>(null);
+  const [installTab, setInstallTab] = useState<'custom' | 'shopify' | 'woocommerce' | 's2s'>('custom');
 
   // Live tester state
   const [testLinkCode, setTestLinkCode] = useState('');
@@ -93,19 +94,40 @@ export function AdvertiserTrackingTab({
     ? `${trackingKey.postback_secret.slice(0, 12)}••••••••••••${trackingKey.postback_secret.slice(-4)}`
     : '••••••••••••';
 
-  const postbackUrlTemplate = `${origin}/api/postback?secret=${
-    showSecret ? secretDisplay : 'YOUR_POSTBACK_SECRET'
-  }&click_id={rm_click_id}&order_id={order_id}&amount={order_total}&currency=${storeCurrency}`;
+  const activeSecretPlaceholder = showSecret ? secretDisplay : 'YOUR_POSTBACK_SECRET';
 
-  const pixelHeadSnippet = `<!-- 1. Paste in <head> across your store (captures rm_click_id into a 30-day first-party cookie) -->
-<script src="${origin}/rm-pixel.js" async></script>`;
+  const rewardMateTagSnippet = `<script src="${origin}/rm-pixel.js" async></script>`;
 
-  const pixelCheckoutSnippet = `<!-- 2. Paste on your Order Confirmation / Thank You page (Shopify, WooCommerce, Custom) -->
+  const postbackUrlTemplate = `${origin}/api/postback?secret=${activeSecretPlaceholder}&click_id={rm_click_id}&order_id={order_id}&amount={order_total}&currency=${storeCurrency}`;
+
+  const customConversionSnippet = `<script>
+  // Call on your Order Confirmation / Thank You page after payment succeeds
+  window.addEventListener('load', function () {
+    if (window.RewardMate) {
+      window.RewardMate.trackConversion({
+        secret: '${activeSecretPlaceholder}',
+        orderId: 'ORDER_12345',          // Unique order ID or Stripe session_id
+        amount: 240.00,                  // Order total
+        currency: '${storeCurrency}',    // Non-AUD auto-converts to AUD
+        coupon: ''                       // Optional promo code
+      });
+    }
+  });
+</script>`;
+
+  const stripeLinkHelperSnippet = `// Optional for Stripe Payment Links (buy.stripe.com/...):
+// Append ?client_reference_id=<rm_click_id> so Stripe saves the click ID on the paid checkout session
+const clickId = window.RewardMate?.getClickId?.();
+const checkoutUrl = clickId
+  ? 'https://buy.stripe.com/YOUR_LINK?client_reference_id=' + encodeURIComponent(clickId)
+  : 'https://buy.stripe.com/YOUR_LINK';`;
+
+  const shopifyCheckoutSnippet = `<!-- Paste on your Shopify Order Status / Checkout Thank You script -->
 <script>
   window.addEventListener('load', function () {
     if (window.RewardMate) {
       window.RewardMate.trackConversion({
-        secret: '${showSecret ? secretDisplay : 'YOUR_POSTBACK_SECRET'}',
+        secret: '${activeSecretPlaceholder}',
         orderId: '{{ order.order_number }}',
         amount: {{ total_price | money_without_currency }},
         coupon: '{{ discount_applications[0].title }}',
@@ -114,6 +136,30 @@ export function AdvertiserTrackingTab({
     }
   });
 </script>`;
+
+  const wooCheckoutSnippet = `<?php
+// Add to your WordPress child theme functions.php (or Code Snippets plugin)
+add_action('woocommerce_thankyou', function ($order_id) {
+  $order = wc_get_order($order_id);
+  if (!$order) return;
+  $coupons = $order->get_coupon_codes();
+  $coupon  = !empty($coupons) ? esc_js($coupons[0]) : '';
+  ?>
+  <script>
+    window.addEventListener('load', function () {
+      if (window.RewardMate) {
+        window.RewardMate.trackConversion({
+          secret: '<?php echo esc_js("${activeSecretPlaceholder}"); ?>',
+          orderId: '<?php echo esc_js($order->get_order_number()); ?>',
+          amount: <?php echo floatval($order->get_total()); ?>,
+          coupon: '<?php echo $coupon; ?>',
+          currency: '<?php echo esc_js($order->get_currency() ?: "${storeCurrency}"); ?>'
+        });
+      }
+    });
+  </script>
+  <?php
+});`;
 
   const copyText = async (id: string, text: string, label: string) => {
     await navigator.clipboard.writeText(text);
@@ -334,62 +380,195 @@ export function AdvertiserTrackingTab({
         </div>
       </div>
 
-      {/* 2. Integration Snippets */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* S2S Postback */}
-        <div className="bg-white rounded-[9px] rm-card-shadow p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-[#020202] flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-[#0052FF]" />
-              <span>Server-to-Server (S2S) Postback</span>
-            </h4>
-            <button
-              type="button"
-              onClick={() => copyText('s2s', postbackUrlTemplate, 'S2S Postback URL')}
-              className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              {copiedBlock === 's2s' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>Copy URL</span>
-            </button>
+      {/* 2. STEP 1 — REWARD MATE WEBSITE TAG (<head>) */}
+      <div className="bg-white rounded-[9px] rm-card-shadow border-l-4 border-[#0052FF] p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2 py-0.5 rounded-full bg-[#0052FF] text-white text-[10px] font-extrabold uppercase tracking-wider">
+                Step 1
+              </span>
+              <h4 className="text-sm font-extrabold text-[#020202] flex items-center gap-1.5">
+                <Code className="h-4 w-4 text-[#0052FF]" />
+                <span>Reward Mate Website Tag (Required on All Pages)</span>
+              </h4>
+              {trackingKey?.pixel_detected && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+                  Detected on Site ✓
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#3F3F3F]">
+              Paste this tag once inside the <code className="font-mono text-[#0052FF]">&lt;head&gt;</code> of your website (works on React, WordPress, Shopify, WooCommerce, Webflow, Squarespace &amp; custom sites). It saves <code className="font-mono">rm_click_id</code> into a {cookieDays}-day first-party cookie.
+            </p>
           </div>
-          <p className="text-xs text-[#3F3F3F] leading-relaxed">
-            Fire a <code className="font-mono text-[#0052FF]">GET</code> or{' '}
-            <code className="font-mono text-[#0052FF]">POST</code> request from your backend when an
-            order completes. Supports both <code className="font-mono">click_id</code> and clickless{' '}
-            <code className="font-mono">coupon</code> attribution with automatic deduplication on{' '}
-            <code className="font-mono">order_id</code>.
-          </p>
-          <pre className="bg-[#0b1020] text-[#38BDF8] text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto whitespace-pre-wrap break-all">
-            {postbackUrlTemplate}
-          </pre>
+          <button
+            type="button"
+            onClick={() => copyText('rm_tag', rewardMateTagSnippet, 'Reward Mate Website Tag')}
+            className="rm-btn-primary h-9 px-4 text-xs gap-1.5 shrink-0 self-start sm:self-center"
+          >
+            {copiedBlock === 'rm_tag' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copiedBlock === 'rm_tag' ? 'Copied Tag!' : 'Copy Website Tag'}</span>
+          </button>
         </div>
 
-        {/* JS Tag / Shopify / WooCommerce */}
-        <div className="bg-white rounded-[9px] rm-card-shadow p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-bold text-[#020202] flex items-center gap-2">
-              <Code className="h-4 w-4 text-[#0052FF]" />
-              <span>Shopify / WooCommerce JS Pixel</span>
-            </h4>
-            <button
-              type="button"
-              onClick={() =>
-                copyText(
-                  'pixel',
-                  `${pixelHeadSnippet}\n\n${pixelCheckoutSnippet}`,
-                  'Tracking pixel snippet'
-                )
-              }
-              className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
-            >
-              {copiedBlock === 'pixel' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              <span>Copy Snippet</span>
-            </button>
+        <pre className="bg-[#0b1020] text-[#38BDF8] text-xs font-mono p-4 rounded-[8px] overflow-x-auto select-all">
+          {rewardMateTagSnippet}
+        </pre>
+      </div>
+
+      {/* 3. STEP 2 — CONVERSION TRACKING BY PLATFORM */}
+      <div className="bg-white rounded-[9px] rm-card-shadow p-6 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                Step 2
+              </span>
+              <h4 className="text-sm font-extrabold text-[#020202] flex items-center gap-1.5">
+                <Terminal className="h-4 w-4 text-[#0052FF]" />
+                <span>Conversion Tracking Code</span>
+              </h4>
+            </div>
+            <p className="text-xs text-[#3F3F3F]">
+              Choose your storefront or checkout platform below to record completed sales and attribute commissions.
+            </p>
           </div>
-          <pre className="bg-[#0b1020] text-slate-200 text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto leading-relaxed">
-            {`${pixelHeadSnippet}\n\n${pixelCheckoutSnippet}`}
-          </pre>
+
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-full self-start">
+            {(
+              [
+                { id: 'custom', label: 'Custom / Stripe / React' },
+                { id: 'shopify', label: 'Shopify' },
+                { id: 'woocommerce', label: 'WooCommerce' },
+                { id: 's2s', label: 'S2S Postback API' },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setInstallTab(t.id)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                  installTab === t.id
+                    ? 'bg-[#0052FF] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
+
+        {installTab === 'custom' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                Thank-You / Order Confirmation Page Call
+              </span>
+              <button
+                type="button"
+                onClick={() => copyText('custom_conv', customConversionSnippet, 'Conversion snippet')}
+                className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedBlock === 'custom_conv' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>Copy Snippet</span>
+              </button>
+            </div>
+            <pre className="bg-[#0b1020] text-slate-200 text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto leading-relaxed">
+              {customConversionSnippet}
+            </pre>
+
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">
+                  Using Stripe Payment Links? Pass <code className="font-mono text-[#0052FF]">client_reference_id</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copyText('stripe_ref', stripeLinkHelperSnippet, 'Stripe helper snippet')}
+                  className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedBlock === 'stripe_ref' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span>Copy Helper</span>
+                </button>
+              </div>
+              <pre className="bg-[#0b1020] text-emerald-300 text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto leading-relaxed">
+                {stripeLinkHelperSnippet}
+              </pre>
+            </div>
+          </div>
+        )}
+
+        {installTab === 'shopify' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                Shopify Order Confirmation / Checkout Script
+              </span>
+              <button
+                type="button"
+                onClick={() => copyText('shopify_conv', shopifyCheckoutSnippet, 'Shopify conversion snippet')}
+                className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedBlock === 'shopify_conv' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>Copy Snippet</span>
+              </button>
+            </div>
+            <pre className="bg-[#0b1020] text-slate-200 text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto leading-relaxed">
+              {shopifyCheckoutSnippet}
+            </pre>
+          </div>
+        )}
+
+        {installTab === 'woocommerce' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                WooCommerce Thank-You Hook (<code className="font-mono">functions.php</code>)
+              </span>
+              <button
+                type="button"
+                onClick={() => copyText('woo_conv', wooCheckoutSnippet, 'WooCommerce snippet')}
+                className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedBlock === 'woo_conv' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>Copy PHP Snippet</span>
+              </button>
+            </div>
+            <pre className="bg-[#0b1020] text-slate-200 text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto leading-relaxed">
+              {wooCheckoutSnippet}
+            </pre>
+          </div>
+        )}
+
+        {installTab === 's2s' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">
+                Server-to-Server (S2S) Postback URL (Zapier, Make, Stripe Webhook, Backend)
+              </span>
+              <button
+                type="button"
+                onClick={() => copyText('s2s', postbackUrlTemplate, 'S2S Postback URL')}
+                className="text-xs font-semibold text-[#0052FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedBlock === 's2s' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>Copy URL</span>
+              </button>
+            </div>
+            <p className="text-xs text-[#3F3F3F] leading-relaxed">
+              Fire a <code className="font-mono text-[#0052FF]">GET</code> or{' '}
+              <code className="font-mono text-[#0052FF]">POST</code> request from your server when an
+              order is paid. Supports both <code className="font-mono">click_id</code> and clickless{' '}
+              <code className="font-mono">coupon</code> attribution with automatic deduplication on{' '}
+              <code className="font-mono">order_id</code> and live FX conversion into AUD.
+            </p>
+            <pre className="bg-[#0b1020] text-[#38BDF8] text-[11px] font-mono p-4 rounded-[8px] overflow-x-auto whitespace-pre-wrap break-all">
+              {postbackUrlTemplate}
+            </pre>
+          </div>
+        )}
       </div>
 
       {/* 3. Live End-to-End Conversion Simulator */}
