@@ -5760,9 +5760,9 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                             return (
                                               <span
                                                 key={code}
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 group-hover:bg-[#0052FF]/10 text-slate-700 group-hover:text-[#0052FF] text-[10px] font-bold transition-colors"
+                                                title={meta.name}
+                                                className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 group-hover:bg-[#0052FF]/10 text-slate-700 group-hover:text-[#0052FF] text-[10px] font-extrabold tracking-wide transition-colors"
                                               >
-                                                <span>{meta.flag}</span>
                                                 <span>{meta.code}</span>
                                               </span>
                                             );
@@ -5996,10 +5996,10 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                                       return (
                                                         <span
                                                           key={code}
-                                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-700"
+                                                          title={meta.name}
+                                                          className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold tracking-wide text-slate-700"
                                                         >
-                                                          <span>{meta.flag}</span>
-                                                          <span>{meta.name}</span>
+                                                          <span>{meta.code}</span>
                                                         </span>
                                                       );
                                                     })}
@@ -6393,9 +6393,8 @@ function AdminDashboard({ profile, signOut }: { profile: any, signOut: any }) {
                                     </div>
                                   </td>
                                   <td className="py-4 px-6">
-                                    <span className="flex items-center gap-1.5 font-semibold text-slate-555">
-                                      <span>{country.flag}</span>
-                                      <span>{country.code}</span>
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-extrabold tracking-wide text-slate-700">
+                                      {country.code}
                                     </span>
                                   </td>
                                   <td className="py-4 px-6 font-sans">

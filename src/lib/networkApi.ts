@@ -40,11 +40,22 @@ export interface BrandTrackingSyncDetails {
   fetch_error?: string | null;
 }
 
+export const SUPPORTED_TRACKING_CURRENCIES = [
+  { code: 'AUD', label: 'AUD — Australian Dollar' },
+  { code: 'USD', label: 'USD — US Dollar' },
+  { code: 'NZD', label: 'NZD — New Zealand Dollar' },
+  { code: 'GBP', label: 'GBP — British Pound' },
+  { code: 'EUR', label: 'EUR — Euro' },
+  { code: 'CAD', label: 'CAD — Canadian Dollar' },
+  { code: 'SGD', label: 'SGD — Singapore Dollar' },
+] as const;
+
 export interface AdvertiserTrackingKey {
   advertiser_id: string;
   postback_secret: string;
   webhook_url?: string | null;
   cookie_window_days: number;
+  default_currency?: string;
   integration_status?: BrandIntegrationStatus;
   pixel_detected?: boolean;
   pixel_url_checked?: string | null;
@@ -312,6 +323,41 @@ export async function firePostbackConversion(params: {
   currency?: string;
   attributionMethod?: 'click' | 'coupon' | 'pixel';
 }): Promise<any> {
+  const currency = (params.currency || 'AUD').trim().toUpperCase();
+
+  // Route through live Cloudflare Worker /api/postback when currency != AUD so live FX -> AUD runs
+  if (currency !== 'AUD') {
+    const endpoint =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? 'https://click.rewardmate.com.au/api/postback'
+        : `${getPublicTrackingOrigin()}/api/postback`;
+
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          secret: params.secret,
+          click_id: params.clickId || undefined,
+          coupon: params.couponCode || undefined,
+          order_id: params.transactionId,
+          amount: params.saleAmount,
+          payout: params.payoutOverride ?? undefined,
+          status: params.status || 'pending',
+          currency,
+          attribution_method: params.attributionMethod || 'click',
+        }),
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        return await res.json();
+      }
+    } catch {
+      // fall through to direct RPC fallback below
+    }
+  }
+
   const { data, error } = await supabase.rpc('record_postback_conversion', {
     p_secret: params.secret,
     p_click_id: params.clickId || null,
@@ -320,9 +366,12 @@ export async function firePostbackConversion(params: {
     p_sale_amount: params.saleAmount,
     p_payout_override: params.payoutOverride ?? null,
     p_status: params.status || 'pending',
-    p_currency: params.currency || 'AUD',
+    p_currency: currency,
     p_attribution_method: params.attributionMethod || 'click',
     p_ip_address: 'dashboard-tester',
+    p_original_sale_amount: params.saleAmount,
+    p_original_currency: currency,
+    p_fx_rate_to_aud: 1.0,
   });
   if (error) throw error;
   return data;
@@ -408,6 +457,29 @@ export async function updateAdvertiserCookieWindow(
   const { error } = await supabase
     .from('advertiser_tracking_keys')
     .update({ cookie_window_days: safeDays, updated_at: new Date().toISOString() })
+    .eq('advertiser_id', advertiserId);
+  if (error) throw error;
+}
+
+export async function updateAdvertiserDefaultCurrency(
+  advertiserId: string,
+  currency: string
+): Promise<void> {
+  const safeCurrency = (currency || 'AUD').trim().toUpperCase().slice(0, 6);
+  if (!isSupabaseConfigured) {
+    const existing = await getAdvertiserTrackingKey(advertiserId);
+    if (existing) {
+      localStorage.setItem(
+        `rm_mock_tracking_key_${advertiserId}`,
+        JSON.stringify({ ...existing, default_currency: safeCurrency, updated_at: new Date().toISOString() })
+      );
+    }
+    return;
+  }
+
+  const { error } = await supabase
+    .from('advertiser_tracking_keys')
+    .update({ default_currency: safeCurrency, updated_at: new Date().toISOString() })
     .eq('advertiser_id', advertiserId);
   if (error) throw error;
 }

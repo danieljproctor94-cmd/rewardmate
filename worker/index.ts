@@ -180,6 +180,48 @@ function renderPixelScript(origin: string): string {
 `;
 }
 
+const FALLBACK_TO_AUD_RATES: Record<string, number> = {
+  AUD: 1.0,
+  USD: 1.54,
+  NZD: 0.91,
+  GBP: 1.96,
+  EUR: 1.66,
+  CAD: 1.11,
+  SGD: 1.15,
+  HKD: 0.2,
+  JPY: 0.01,
+};
+
+let fxCache: { fetchedAt: number; ratesFromAud: Record<string, number> } | null = null;
+
+async function getFxRateToAud(currencyCode: string): Promise<number> {
+  const code = (currencyCode || 'AUD').trim().toUpperCase();
+  if (code === 'AUD') return 1.0;
+
+  try {
+    const now = Date.now();
+    if (!fxCache || now - fxCache.fetchedAt > 3600_000) {
+      const res = await fetch('https://open.er-api.com/v6/latest/AUD', {
+        signal: AbortSignal.timeout(3000),
+      });
+      if (res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { rates?: Record<string, number> };
+        if (json.rates && typeof json.rates.USD === 'number') {
+          fxCache = { fetchedAt: now, ratesFromAud: json.rates };
+        }
+      }
+    }
+    const perAud = fxCache?.ratesFromAud?.[code];
+    if (typeof perAud === 'number' && perAud > 0) {
+      return Number((1 / perAud).toFixed(6));
+    }
+  } catch {
+    // fall back to static rates below
+  }
+
+  return FALLBACK_TO_AUD_RATES[code] ?? 1.0;
+}
+
 const RESERVED_CLICK_PATHS = new Set([
   'api',
   'postback',
@@ -434,21 +476,32 @@ export default {
       const amountRaw = pick(['amount', 'sale_amount', 'order_total', 'revenue']);
       const payoutRaw = pick(['payout', 'commission']);
       const status = pick(['status']) || 'pending';
-      const currency = pick(['currency']) || 'AUD';
+      const originalCurrency = (pick(['currency']) || 'AUD').toUpperCase();
       const attributionMethod = pick(['attribution_method']) || 'click';
       const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'server';
+
+      const originalSaleAmount = amountRaw ? Math.max(0, Number(amountRaw) || 0) : 0;
+      const fxRateToAud = await getFxRateToAud(originalCurrency);
+      const audSaleAmount = Number((originalSaleAmount * fxRateToAud).toFixed(2));
+      const audPayoutOverride =
+        payoutRaw !== null && payoutRaw !== ''
+          ? Number((Number(payoutRaw) * fxRateToAud).toFixed(2))
+          : null;
 
       const { data } = await callSupabaseRpc(env, 'record_postback_conversion', {
         p_secret: secret,
         p_click_id: clickId,
         p_coupon_code: coupon,
         p_transaction_id: orderId,
-        p_sale_amount: amountRaw ? Number(amountRaw) : 0,
-        p_payout_override: payoutRaw ? Number(payoutRaw) : null,
+        p_sale_amount: audSaleAmount,
+        p_payout_override: audPayoutOverride,
         p_status: status,
-        p_currency: currency,
+        p_currency: 'AUD',
         p_attribution_method: attributionMethod,
         p_ip_address: ip,
+        p_original_sale_amount: originalSaleAmount,
+        p_original_currency: originalCurrency,
+        p_fx_rate_to_aud: fxRateToAud,
       });
 
       const httpStatus = data?.ok ? 200 : Number(data?.status_code || 400);
@@ -460,6 +513,8 @@ export default {
           duplicate: Boolean(data?.duplicate),
           httpStatus,
           attributionMethod,
+          originalCurrency,
+          fxRateToAud,
         })
       );
       return Response.json(data, { status: httpStatus, headers: CORS_HEADERS });

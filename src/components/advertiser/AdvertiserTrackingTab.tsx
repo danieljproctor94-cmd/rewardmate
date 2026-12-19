@@ -4,9 +4,11 @@ import {
   getAdvertiserTrackingKey,
   rotateAdvertiserPostbackSecret,
   updateAdvertiserCookieWindow,
+  updateAdvertiserDefaultCurrency,
   trackAffiliateClick,
   firePostbackConversion,
   getPublicTrackingOrigin,
+  SUPPORTED_TRACKING_CURRENCIES,
 } from '../../lib/networkApi';
 import type { AdvertiserTrackingKey } from '../../lib/networkApi';
 import {
@@ -40,7 +42,9 @@ export function AdvertiserTrackingTab({
   const [loading, setLoading] = useState(true);
   const [showSecret, setShowSecret] = useState(false);
   const [cookieDays, setCookieDays] = useState(30);
+  const [storeCurrency, setStoreCurrency] = useState('AUD');
   const [savingWindow, setSavingWindow] = useState(false);
+  const [savingCurrency, setSavingCurrency] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [copiedBlock, setCopiedBlock] = useState<string | null>(null);
 
@@ -48,6 +52,7 @@ export function AdvertiserTrackingTab({
   const [testLinkCode, setTestLinkCode] = useState('');
   const [testOrderId, setTestOrderId] = useState(`TEST-${Math.floor(100000 + Math.random() * 900000)}`);
   const [testAmount, setTestAmount] = useState('250.00');
+  const [testCurrency, setTestCurrency] = useState('AUD');
   const [testStatus, setTestStatus] = useState<'pending' | 'approved'>('pending');
   const [firingTest, setFiringTest] = useState(false);
   const [testOutput, setTestOutput] = useState<string | null>(null);
@@ -61,7 +66,12 @@ export function AdvertiserTrackingTab({
         setLoading(true);
         const key = await getAdvertiserTrackingKey(advertiserId);
         setTrackingKey(key);
-        if (key) setCookieDays(key.cookie_window_days || 30);
+        if (key) {
+          setCookieDays(key.cookie_window_days || 30);
+          const curr = (key.default_currency || 'AUD').toUpperCase();
+          setStoreCurrency(curr);
+          setTestCurrency(curr);
+        }
       } catch (err: any) {
         toast.error(err?.message || 'Failed to load tracking credentials.');
       } finally {
@@ -85,7 +95,7 @@ export function AdvertiserTrackingTab({
 
   const postbackUrlTemplate = `${origin}/api/postback?secret=${
     showSecret ? secretDisplay : 'YOUR_POSTBACK_SECRET'
-  }&click_id={rm_click_id}&order_id={order_id}&amount={order_total}&currency=AUD`;
+  }&click_id={rm_click_id}&order_id={order_id}&amount={order_total}&currency=${storeCurrency}`;
 
   const pixelHeadSnippet = `<!-- 1. Paste in <head> across your store (captures rm_click_id into a 30-day first-party cookie) -->
 <script src="${origin}/rm-pixel.js" async></script>`;
@@ -99,7 +109,7 @@ export function AdvertiserTrackingTab({
         orderId: '{{ order.order_number }}',
         amount: {{ total_price | money_without_currency }},
         coupon: '{{ discount_applications[0].title }}',
-        currency: 'AUD'
+        currency: '{{ currency | default: "${storeCurrency}" }}'
       });
     }
   });
@@ -140,6 +150,24 @@ export function AdvertiserTrackingTab({
     }
   };
 
+  const handleSaveCurrency = async (nextCurrency: string) => {
+    setStoreCurrency(nextCurrency);
+    setTestCurrency(nextCurrency);
+    setSavingCurrency(true);
+    try {
+      await updateAdvertiserDefaultCurrency(advertiserId, nextCurrency);
+      toast.success(
+        nextCurrency === 'AUD'
+          ? 'Store currency set to AUD.'
+          : `Store currency set to ${nextCurrency} — sales will auto-convert to AUD at live FX rates.`
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update store currency.');
+    } finally {
+      setSavingCurrency(false);
+    }
+  };
+
   const handleFireTestConversion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!trackingKey?.postback_secret) {
@@ -167,7 +195,7 @@ export function AdvertiserTrackingTab({
         transactionId: testOrderId.trim() || `TEST-${Date.now()}`,
         saleAmount: Number(testAmount) || 0,
         status: testStatus,
-        currency: 'AUD',
+        currency: testCurrency,
         attributionMethod: 'click',
       });
 
@@ -257,28 +285,51 @@ export function AdvertiserTrackingTab({
           </div>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-xs text-[#3F3F3F]">
-            <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
-            <span>First-Party Cookie Attribution Window (Days):</span>
+        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FAFAFA] border border-slate-100 rounded-xl p-3.5">
+            <div className="flex items-center gap-2 text-xs text-[#3F3F3F]">
+              <ShieldCheck className="h-4 w-4 text-[#10B981] shrink-0" />
+              <span>Attribution Cookie Window (Days):</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={cookieDays}
+                onChange={(e) => setCookieDays(Number(e.target.value))}
+                className="w-20 h-9 px-3 rounded-full border border-[#A2A2A2]/35 bg-white text-xs font-semibold text-[#020202] text-center focus:outline-none focus:border-[#0052FF]"
+              />
+              <button
+                type="button"
+                onClick={handleSaveWindow}
+                disabled={savingWindow}
+                className="rm-btn-primary h-9 px-4 text-xs disabled:opacity-50"
+              >
+                {savingWindow ? 'Saving...' : 'Save'}
+              </button>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={cookieDays}
-              onChange={(e) => setCookieDays(Number(e.target.value))}
-              className="w-24 h-9 px-3 rounded-full border border-[#A2A2A2]/35 bg-[#FAFAFA] text-xs font-semibold text-[#020202] text-center focus:outline-none focus:border-[#0052FF]"
-            />
-            <button
-              type="button"
-              onClick={handleSaveWindow}
-              disabled={savingWindow}
-              className="rm-btn-primary h-9 px-4 text-xs disabled:opacity-50"
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FAFAFA] border border-slate-100 rounded-xl p-3.5">
+            <div>
+              <div className="text-xs font-semibold text-[#020202]">Store Currency</div>
+              <div className="text-[10px] text-slate-500">
+                Non-AUD orders auto-convert to AUD at live FX rates.
+              </div>
+            </div>
+            <select
+              value={storeCurrency}
+              disabled={savingCurrency}
+              onChange={(e) => handleSaveCurrency(e.target.value)}
+              className="h-9 px-3.5 rounded-full border border-[#A2A2A2]/35 bg-white text-xs font-bold text-[#020202] focus:outline-none focus:border-[#0052FF] cursor-pointer disabled:opacity-50"
             >
-              {savingWindow ? 'Saving...' : 'Save Window'}
-            </button>
+              {SUPPORTED_TRACKING_CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
@@ -361,7 +412,7 @@ export function AdvertiserTrackingTab({
             here.
           </div>
         ) : (
-          <form onSubmit={handleFireTestConversion} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+          <form onSubmit={handleFireTestConversion} className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
             <div className="md:col-span-2 space-y-1.5">
               <label className="text-xs font-semibold text-[#3F3F3F]">Affiliate Link Code</label>
               <select
@@ -389,7 +440,7 @@ export function AdvertiserTrackingTab({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[#3F3F3F]">Sale Amount (AUD)</label>
+              <label className="text-xs font-semibold text-[#3F3F3F]">Sale Amount</label>
               <input
                 type="number"
                 step="0.01"
@@ -398,6 +449,21 @@ export function AdvertiserTrackingTab({
                 className="w-full h-10 px-3.5 rounded-full border border-[#A2A2A2]/35 bg-[#FAFAFA] text-xs text-[#020202] focus:outline-none focus:border-[#0052FF]"
                 required
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#3F3F3F]">Currency</label>
+              <select
+                value={testCurrency}
+                onChange={(e) => setTestCurrency(e.target.value)}
+                className="w-full h-10 px-3 rounded-full border border-[#A2A2A2]/35 bg-[#FAFAFA] text-xs font-bold text-[#020202] focus:outline-none focus:border-[#0052FF] cursor-pointer"
+              >
+                {SUPPORTED_TRACKING_CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex items-center gap-2">

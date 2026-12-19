@@ -134,10 +134,10 @@ export function TargetAudienceSelector({
             return (
               <span
                 key={code}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#0052FF]/30 text-[11px] font-bold text-[#0052FF] shadow-2xs"
+                title={meta.name}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#0052FF]/30 text-[11px] font-extrabold text-[#0052FF] shadow-2xs"
               >
-                <span>{meta.flag}</span>
-                <span>{meta.name}</span>
+                <span>{meta.code}</span>
                 <button
                   type="button"
                   onClick={() => toggleCountry(code)}
@@ -153,22 +153,22 @@ export function TargetAudienceSelector({
       )}
 
       {/* Quick toggle grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+      <div className="grid grid-cols-5 gap-1.5">
         {POPULAR_TARGET_COUNTRIES.map((c) => {
           const isChecked = selected.includes(c.code);
           return (
             <button
               key={c.code}
               type="button"
+              title={c.name}
               onClick={() => toggleCountry(c.code)}
-              className={`flex items-center justify-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all cursor-pointer truncate ${
+              className={`flex items-center justify-center py-2 px-2 rounded-xl border text-[11px] font-extrabold tracking-wide transition-all cursor-pointer truncate ${
                 isChecked
                   ? 'bg-[#0052FF] border-[#0052FF] text-white shadow-xs'
                   : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              <span>{c.flag}</span>
-              <span className="truncate">{c.name}</span>
+              <span>{c.code}</span>
             </button>
           );
         })}
@@ -189,7 +189,7 @@ export function TargetAudienceSelector({
           <option value="">+ Add another country...</option>
           {availableExtra.map((c) => (
             <option key={c.code} value={c.code}>
-              {c.flag} {c.name} ({c.code})
+              {c.code} — {c.name}
             </option>
           ))}
         </select>
